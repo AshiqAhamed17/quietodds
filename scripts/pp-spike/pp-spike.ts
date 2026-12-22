@@ -141,7 +141,8 @@ async function session() {
       ]),
     ) as unknown as typeof DEFAULT_CIRCUIT_MANIFEST,
     walletInteractor: { type: "viem", walletClient: ownerWallet },
-    persistentStorage: { type: "file", dirPath: STATE },
+    // PP_FRESH=1: start from an empty note store (no cached cursor or statuses).
+    persistentStorage: process.env.PP_FRESH ? { type: "memory" } : { type: "file", dirPath: STATE },
   });
 }
 

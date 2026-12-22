@@ -230,7 +230,7 @@ describe("funding from Privacy Pools", () => {
   }
 
   it("quotes a fee and moves a Privacy Pools withdrawal into a new private note", async () => {
-    expect((await api.quote()).fees.ppFund.usdc).toBe("50000");
+    expect((await api.quote()).fees.ppFund?.usdc).toBe("50000");
     await deployer.writeContract({ address: dep.USDC, abi: tokenAbi, functionName: "mint", args: [vault, 10_000_000n] });
     await deployer.writeContract({ address: vault, abi: mockVault.abi, functionName: "setPayout", args: [dep.USDC, 10_000_000n] } as never);
     const before = { balance: shieldedBalance((await wallet()).notes, ASSET.USDC), relayer: await usdcOf(RELAYER) };

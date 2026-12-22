@@ -20,7 +20,8 @@ export interface RelayQuote {
     bet: { usdc: string };
     batchJoin: { usdc: string; weth: string };
     redeem: { usdc: string; weth: string };
-    ppFund: { usdc: string };
+    /** Missing on relayers older than /pp-fund. */
+    ppFund?: { usdc: string };
   };
 }
 

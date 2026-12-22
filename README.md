@@ -31,7 +31,7 @@ Markets settle through a **Chainlink CRE** workflow (ESPN for sports and F1, Cha
 You need a browser wallet with a little Sepolia ETH, plus test USDC from the [Circle faucet](https://faucet.circle.com).
 
 1. Open https://quietodds.vercel.app and connect your wallet. Unlocking signs one message to derive your private keys. They stay in your browser's memory.
-2. **Deposit** at least 1.05 USDC. This is the only public step.
+2. **Deposit** at least 1.05 USDC. This is the only public step. If you already hold USDC in [Privacy Pools](https://v2.privacypools.com), use **Deposit → From Privacy Pools** instead: an approved Privacy Pools note pays in directly, so your wallet never appears.
 3. **Bet** on any open market, **swap** through the hook, or join a **batch**. Each one is a proof made in your browser and sent by the relayer.
 4. **Claim** winnings from **Portfolio**, and **withdraw** to any address, ideally a fresh one.
 
@@ -88,6 +88,7 @@ Notes are encrypted to your viewing key and posted on chain as ciphertext. Loggi
 | ResolverReceiver | [`0x5d83961b7F18EB5AeB61eFef67A84591A3d52BAC`](https://sepolia.etherscan.io/address/0x5d83961b7F18EB5AeB61eFef67A84591A3d52BAC) |
 | SpendVerifier | [`0xae49c6b47AB8Aa5d82b0b5315cEfC2DC4A758382`](https://sepolia.etherscan.io/address/0xae49c6b47AB8Aa5d82b0b5315cEfC2DC4A758382) |
 | RedeemVerifier | [`0x95Fdb53CE9EFf556BDE64289F1F3CbBcD842aCC0`](https://sepolia.etherscan.io/address/0x95Fdb53CE9EFf556BDE64289F1F3CbBcD842aCC0) |
+| PrivacyPoolsDepositor | [`0x418C46786290eA24890bA77270CB52b37e72783E`](https://sepolia.etherscan.io/address/0x418C46786290eA24890bA77270CB52b37e72783E) |
 | Relayer EOA | [`0x7deff3a32db3f55d8d571e4f19a57d87ed07c02f`](https://sepolia.etherscan.io/address/0x7deff3a32db3f55d8d571e4f19a57d87ed07c02f) |
 
 - **v4 pool:** ETH/USDC with a dynamic fee and tick spacing 60. Pool id `0xaa8937888c0c0d5ea3e997b19c6c9104502f0c51aa25412a062c8234d31bba1b`, full-range position NFT 41433.
@@ -245,4 +246,4 @@ QuietOdds started at ETHGlobal Mumbai 2026 (v0.2). It is now developed as a stan
 
 ## License
 
-MIT
+MIT. The "From Privacy Pools" tab uses 0xbow's MIT-licensed `@0xbow/privacy-pools-v2-sdk`, which depends on `snarkjs` and `circomlibjs` (GPL-3.0). The app loads it only when you open that tab, as a separate chunk.

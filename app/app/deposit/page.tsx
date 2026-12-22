@@ -12,6 +12,7 @@ import { DEPLOYMENT, erc20Abi, explorerAddress, shieldedPoolAbi } from "@/lib/co
 import { relayedSpend } from "@/lib/private";
 import { nextShieldNote } from "@/lib/funding";
 import { AmountInput, TokenPicker } from "@/components/Token";
+import { PrivacyPoolsFund } from "@/components/PrivacyPoolsFund";
 
 const ASSETS = [
   { id: ASSET.USDC, label: "USDC", decimals: 6, token: DEPLOYMENT.usdc },
@@ -29,7 +30,8 @@ export default function DepositPage() {
         <p className="eyebrow">Shielded pool</p>
         <h1>Deposit &amp; withdraw</h1>
         <p className="lead">
-          Depositing is public (your wallet sends tokens to the pool). Everything after it is private: bets, swaps,
+          A wallet deposit is public (your wallet sends tokens to the pool). Funding from Privacy Pools isn&apos;t: it
+          arrives from an approved Privacy Pools note, not your wallet. Everything after it is private: bets, swaps,
           claims and withdrawals spend hidden notes through the relayer. Withdraw to a fresh address and nothing links it
           back to the deposit.
         </p>
@@ -44,7 +46,29 @@ export default function DepositPage() {
   );
 }
 
+const SOURCES = [
+  { id: "wallet", label: "From wallet" },
+  { id: "privacyPools", label: "From Privacy Pools" },
+] as const;
+
 function Deposit() {
+  const [source, setSource] = useState<(typeof SOURCES)[number]["id"]>("wallet");
+  return (
+    <section className="panel">
+      <h2>Deposit</h2>
+      <div className="chart-toggle" role="tablist" aria-label="Fund from">
+        {SOURCES.map((s) => (
+          <button key={s.id} role="tab" aria-selected={source === s.id} className={source === s.id ? "on" : ""} onClick={() => setSource(s.id)}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+      {source === "wallet" ? <WalletDeposit /> : <PrivacyPoolsFund />}
+    </section>
+  );
+}
+
+function WalletDeposit() {
   const acct = usePrivateAccount();
   const { address } = useAccount();
   const client = usePublicClient();
@@ -100,36 +124,33 @@ function Deposit() {
     });
 
   return (
-    <section className="panel">
-      <h2>Deposit</h2>
-      <div className="form">
-        <TokenPicker
-          options={ASSETS.map((x, i) => ({ symbol: x.label, detail: `wallet ${fmt((wallet?.[i]?.result as bigint | undefined) ?? 0n, x.decimals)}` }))}
-          value={a.label}
-          onChange={(sym) => setAsset(ASSETS.findIndex((x) => x.label === sym))}
-        />
-        <label>
-          Amount
-          <AmountInput symbol={a.label} value={amount} onChange={setAmount} />
-        </label>
-        <button className="btn primary" onClick={() => void deposit()} disabled={state.busy}>
-          {state.busy ? "Working…" : `Deposit ${amount || 0} ${a.label}`}
+    <div className="form">
+      <TokenPicker
+        options={ASSETS.map((x, i) => ({ symbol: x.label, detail: `wallet ${fmt((wallet?.[i]?.result as bigint | undefined) ?? 0n, x.decimals)}` }))}
+        value={a.label}
+        onChange={(sym) => setAsset(ASSETS.findIndex((x) => x.label === sym))}
+      />
+      <label>
+        Amount
+        <AmountInput symbol={a.label} value={amount} onChange={setAmount} />
+      </label>
+      <button className="btn primary" onClick={() => void deposit()} disabled={state.busy}>
+        {state.busy ? "Working…" : `Deposit ${amount || 0} ${a.label}`}
+      </button>
+      {a.id === ASSET.WETH && (
+        <button className="btn" onClick={() => void wrap()} disabled={state.busy}>
+          Wrap {amount || 0} ETH → WETH first
         </button>
-        {a.id === ASSET.WETH && (
-          <button className="btn" onClick={() => void wrap()} disabled={state.busy}>
-            Wrap {amount || 0} ETH → WETH first
-          </button>
-        )}
-        <p className="hint">
-          Public: your wallet and the amount. The note it creates is a commitment only your keys can open, with an encrypted
-          backup so you can always recover it. Need test USDC? Circle&apos;s faucet (faucet.circle.com) or swap on our pool.
-        </p>
-        <a className="doclink mono" href={explorerAddress(DEPLOYMENT.pool)} target="_blank" rel="noreferrer">
-          ShieldedPool ↗
-        </a>
-        <ActionStatus state={state} steps={{ sync: "Picking your next note through Anon-RPC", relay: "Confirm in your wallet (approve, then deposit)" }} />
-      </div>
-    </section>
+      )}
+      <p className="hint">
+        Public: your wallet and the amount. The note it creates is a commitment only your keys can open, with an encrypted
+        backup so you can always recover it. Need test USDC? Circle&apos;s faucet (faucet.circle.com) or swap on our pool.
+      </p>
+      <a className="doclink mono" href={explorerAddress(DEPLOYMENT.pool)} target="_blank" rel="noreferrer">
+        ShieldedPool ↗
+      </a>
+      <ActionStatus state={state} steps={{ sync: "Picking your next note through Anon-RPC", relay: "Confirm in your wallet (approve, then deposit)" }} />
+    </div>
   );
 }
 

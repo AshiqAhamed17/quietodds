@@ -15,6 +15,20 @@ export interface FundingData {
   fee: bigint;
 }
 
+/** PoolVault.transact's proof (Privacy Pools v2, Groth16). */
+export interface PpTransactProof {
+  pA: readonly [bigint, bigint];
+  pB: readonly [readonly [bigint, bigint], readonly [bigint, bigint]];
+  pC: readonly [bigint, bigint];
+  pubSignals: readonly (readonly bigint[])[];
+}
+
+/** PoolVault's per-output note backup (hint + encrypted note). */
+export interface PpNoteData {
+  hint: Hex;
+  data: Hex;
+}
+
 const FUNDING_DATA = [
   { name: "precommitment", type: "uint256" },
   { name: "ciphertext", type: "bytes" },

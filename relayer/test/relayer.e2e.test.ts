@@ -1,19 +1,22 @@
 // Full private flow against a local anvil, through the relayer's HTTP API:
 // deposit -> relayed bet -> resolve -> relayed redeem -> relayed withdraw.
 // Proofs come from bb.js, so this also checks them against the real verifiers.
+// Then funding from Privacy Pools through PrivacyPoolsDepositor, against
+// MockPoolVault (same processor and context rules as the real PoolVault).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { spawn, execFileSync, type ChildProcess } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
-  createPublicClient, createTestClient, createWalletClient, http, parseAbi, type Address, type Hex,
+  createPublicClient, createTestClient, createWalletClient, http, parseAbi, toFunctionSelector, zeroAddress, type Address, type Hex,
 } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 import {
-  ASSET, MerkleTree, RelayerHttpError, buildRedeem, buildSpend, deriveNote, encryptNote, fetchPoolState,
-  keysFromSpendingKey, marketsAbi, nextNoteIndex, redeemBody, relayerApi, scanNotes, shieldedBalance,
-  shieldedPoolAbi, spendBody, spendableNotes, unspentPositions, type OwnedNote,
+  ASSET, MerkleTree, RelayerHttpError, buildRedeem, buildSpend, deriveNote, encodeFundingData, encryptNote,
+  fetchPoolState, keysFromSpendingKey, marketsAbi, nextNoteIndex, ppFundBody, privacyPoolsDepositorAbi,
+  redeemBody, relayerApi, scanNotes, shieldedBalance, shieldedPoolAbi, spendBody, spendableNotes,
+  unspentPositions, type FundingData, type OwnedNote, type PpNoteData,
 } from "@quietodds/lib";
 import { Prover } from "@quietodds/lib/prover";
 import { defaultFees } from "../src/config.ts";
@@ -35,9 +38,17 @@ const tokenAbi = parseAbi([
   "function balanceOf(address) view returns (uint256)",
 ]);
 
+const artifact = (name: string) => {
+  const a = JSON.parse(readFileSync(`${CONTRACTS}/out/${name}.sol/${name}.json`, "utf8"));
+  return { abi: a.abi, bytecode: a.bytecode.object as Hex };
+};
+const mockVault = artifact("MockPoolVault");
+
 let anvil: ChildProcess;
 let prover: Prover;
 let dep: { ShieldedPool: Address; Markets: Address; USDC: Address; deployBlock: number };
+let vault: Address;
+let depositor: Address;
 
 const transport = http(RPC);
 const pub = createPublicClient({ chain: foundry, transport });
@@ -75,6 +86,9 @@ beforeAll(async () => {
   });
   await testClient.setBalance({ address: RELAYER, value: 10n ** 20n });
   dep = JSON.parse(readFileSync(DEPLOYMENT, "utf8"));
+  vault = await deploy(mockVault.abi, mockVault.bytecode, []);
+  const d = artifact("PrivacyPoolsDepositor");
+  depositor = await deploy(d.abi, d.bytecode, [vault, dep.ShieldedPool]);
   prover = await Prover.create();
   const relayer = createRelayer({
     publicClient: pub as never,
@@ -82,12 +96,18 @@ beforeAll(async () => {
     prover,
     pool: dep.ShieldedPool,
     markets: dep.Markets,
-    fees: { ...defaultFees, spendGas: 1n, redeemGas: 1n }, // fee = the 0.05 USDC floor
+    ppDepositor: depositor,
+    fees: { ...defaultFees, spendGas: 1n, redeemGas: 1n, ppFundGas: 1n }, // fee = the 0.05 USDC floor
     log: () => {},
   });
   const app = createApp(relayer);
   api = relayerApi("http://relayer", (url, init) => Promise.resolve(app.request(url as string, init)));
 }, 240_000);
+
+async function deploy(abi: unknown[], bytecode: Hex, args: unknown[]): Promise<Address> {
+  const hash = await deployer.deployContract({ abi, bytecode, args } as never);
+  return (await pub.waitForTransactionReceipt({ hash })).contractAddress!;
+}
 
 afterAll(async () => {
   await prover?.destroy();
@@ -186,4 +206,71 @@ describe("relayer on a local chain", () => {
     expect(await usdcOf(RELAYER)).toBe(150_000n);
     console.log(`gas used: withdraw ${res.gasUsed}`);
   }, 180_000);
+});
+
+describe("funding from Privacy Pools", () => {
+  const noteData: PpNoteData[] = [{ hint: `0x${"07".padStart(64, "0")}`, data: "0xabcd" }];
+
+  /** A "proof" for MockPoolVault: the context a real proof commits to, in pubSignals[0][0]. */
+  async function fundBody(f: FundingData, boundTo = f) {
+    const data = encodeFundingData(boundTo);
+    const context = (await pub.readContract({
+      address: vault, abi: mockVault.abi, functionName: "contextOf",
+      args: [{ processor: depositor, data }, noteData],
+    })) as bigint;
+    const proof = { pA: [0n, 0n], pB: [[0n, 0n], [0n, 0n]], pC: [0n, 0n], pubSignals: [[context]] } as const;
+    return ppFundBody(proof, encodeFundingData(f), noteData);
+  }
+
+  async function newNote(amount: bigint) {
+    const { notes } = await wallet();
+    const index = nextNoteIndex(notes);
+    const ciphertext = await encryptNote(keys.viewingKey, { kind: "balance", index, asset: ASSET.USDC, amount });
+    return { precommitment: deriveNote(keys, index).precommitment, ciphertext };
+  }
+
+  it("quotes a fee and moves a Privacy Pools withdrawal into a new private note", async () => {
+    expect((await api.quote()).fees.ppFund.usdc).toBe("50000");
+    await deployer.writeContract({ address: dep.USDC, abi: tokenAbi, functionName: "mint", args: [vault, 10_000_000n] });
+    await deployer.writeContract({ address: vault, abi: mockVault.abi, functionName: "setPayout", args: [dep.USDC, 10_000_000n] } as never);
+    const before = { balance: shieldedBalance((await wallet()).notes, ASSET.USDC), relayer: await usdcOf(RELAYER) };
+
+    const note = await newNote(9_950_000n);
+    const res = await api.ppFund(await fundBody({ ...note, relayer: RELAYER, fee: 50_000n }));
+    expect(res.status).toBe("success");
+
+    expect(shieldedBalance((await wallet()).notes, ASSET.USDC)).toBe(before.balance + 9_950_000n);
+    expect(await usdcOf(RELAYER)).toBe(before.relayer + 50_000n);
+    expect(await usdcOf(depositor)).toBe(0n);
+    console.log(`gas used: pp-fund ${res.gasUsed} (mock vault)`);
+  }, 60_000);
+
+  it("refuses another relayer, self-submit, a low fee and data the proof doesn't bind", async () => {
+    await deployer.writeContract({ address: dep.USDC, abi: tokenAbi, functionName: "mint", args: [vault, 10_000_000n] });
+    const note = await newNote(9_950_000n);
+    const ok = { ...note, relayer: RELAYER, fee: 50_000n };
+
+    await expect(api.ppFund(await fundBody({ ...ok, relayer: user.account.address }))).rejects.toMatchObject({ status: 400 });
+    await expect(api.ppFund(await fundBody({ ...ok, relayer: zeroAddress, fee: 0n }))).rejects.toMatchObject({ status: 400 });
+    await expect(api.ppFund(await fundBody({ ...ok, fee: 1n }))).rejects.toMatchObject({ status: 400, message: expect.stringContaining("fee too low") });
+    // The relayer can't swap in its own note: the vault rejects the context.
+    await expect(api.ppFund(await fundBody({ ...ok, precommitment: 666n }, ok))).rejects.toMatchObject({ status: 409, message: `reverted: ${toFunctionSelector("BadContext()")}` });
+    await expect(api.ppFund({ ...(await fundBody(ok)), data: "0x1234" })).rejects.toMatchObject({ status: 400 });
+  }, 60_000);
+
+  it("is a plain call on the depositor, so the user can also send it themselves", async () => {
+    const note = await newNote(10_000_000n);
+    const body = await fundBody({ ...note, relayer: zeroAddress, fee: 0n });
+    const fresh = privateKeyToAccount(`0x${"43".repeat(32)}`);
+    await testClient.setBalance({ address: fresh.address, value: 10n ** 18n });
+    const self = createWalletClient({ chain: foundry, transport, account: fresh });
+    const hash = await self.writeContract({
+      address: depositor, abi: privacyPoolsDepositorAbi, functionName: "fund",
+      args: [
+        { pA: [0n, 0n], pB: [[0n, 0n], [0n, 0n]], pC: [0n, 0n], pubSignals: body.proof.pubSignals.map((r) => r.map(BigInt)) },
+        body.data, noteData,
+      ],
+    });
+    expect((await pub.waitForTransactionReceipt({ hash })).status).toBe("success");
+  }, 60_000);
 });

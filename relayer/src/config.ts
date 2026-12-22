@@ -11,6 +11,8 @@ export interface Config {
   chainId: number;
   pool: Address;
   markets: Address;
+  /** PrivacyPoolsDepositor, for POST /pp-fund. */
+  ppDepositor?: Address;
   /** Chainlink ETH/USD, to price gas in USDC. Unset: use `ethUsdFallback`. */
   ethUsdFeed?: Address;
   port: number;
@@ -22,6 +24,8 @@ export interface FeePolicy {
   /** Gas a relayed call is priced at. Measured on Sepolia in task 3.5. */
   spendGas: bigint;
   redeemGas: bigint;
+  /** PoolVault.transact (Groth16 + its tree) plus our deposit. Estimate until the 1.5 Sepolia run. */
+  ppFundGas: bigint;
   /** Multiplier on the gas cost, in basis points (15000 = 1.5x). */
   marginBps: bigint;
   /** Floors, so a near-zero gas price still covers the relayer's time. */
@@ -37,6 +41,7 @@ export interface FeePolicy {
 export const defaultFees: FeePolicy = {
   spendGas: 5_000_000n,
   redeemGas: 4_000_000n,
+  ppFundGas: 6_000_000n,
   marginBps: 15_000n,
   minUsdc: 50_000n, // 0.05 USDC
   minWeth: 20_000_000_000_000n, // 0.00002 WETH
@@ -59,6 +64,7 @@ export function loadConfig(env = process.env): Config {
     chainId: sepoliaDeployment.chainId,
     pool: sepoliaDeployment.pool,
     markets: sepoliaDeployment.markets,
+    ppDepositor: sepoliaDeployment.privacyPools.depositor,
     ethUsdFeed: sepoliaDeployment.ethUsdFeed,
     port: Number(env.PORT ?? 8787),
     corsOrigin: env.CORS_ORIGIN ?? "*",
@@ -66,6 +72,7 @@ export function loadConfig(env = process.env): Config {
       ...defaultFees,
       spendGas: big(env.RELAYER_SPEND_GAS, defaultFees.spendGas),
       redeemGas: big(env.RELAYER_REDEEM_GAS, defaultFees.redeemGas),
+      ppFundGas: big(env.RELAYER_PP_FUND_GAS, defaultFees.ppFundGas),
       minUsdc: big(env.RELAYER_MIN_FEE_USDC, defaultFees.minUsdc),
     },
   };

@@ -30,6 +30,22 @@ const redeemSchema = z.object({
   outCiphertext: hex,
 });
 
+const bytes32 = z.string().regex(/^0x[0-9a-fA-F]{64}$/) as z.ZodType<`0x${string}`>;
+const pair = z.tuple([uint, uint]);
+
+// Sizes are capped well above what a PoolVault transact uses, so a body can't
+// make the simulation expensive.
+const ppFundSchema = z.object({
+  proof: z.object({
+    pA: pair,
+    pB: z.tuple([pair, pair]),
+    pC: pair,
+    pubSignals: z.array(z.array(uint).max(64)).max(8),
+  }),
+  data: hex,
+  noteData: z.array(z.object({ hint: bytes32, data: hex })).max(8),
+});
+
 const issueText = (i?: z.core.$ZodIssue) => (i ? `${i.path.join(".") || "body"}: ${i.message}` : "invalid");
 
 /**
@@ -61,7 +77,7 @@ export function createApp(relayer: Relayer, opts: { corsOrigin?: string; submitL
     c.json({
       service: "QuietOdds relayer",
       relayer: relayer.address,
-      routes: ["GET /health", "GET /fee-quote", "POST /spend", "POST /redeem"],
+      routes: ["GET /health", "GET /fee-quote", "POST /spend", "POST /redeem", "POST /pp-fund"],
       source: "https://github.com/AshiqAhamed17/quietodds/tree/main/relayer",
     }),
   );
@@ -78,6 +94,12 @@ export function createApp(relayer: Relayer, opts: { corsOrigin?: string; submitL
     const parsed = redeemSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: `bad request: ${issueText(parsed.error.issues[0])}` }, 400);
     return c.json(await relayer.redeem(parsed.data));
+  });
+
+  app.post("/pp-fund", submitLimit, async (c) => {
+    const parsed = ppFundSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: `bad request: ${issueText(parsed.error.issues[0])}` }, 400);
+    return c.json(await relayer.ppFund(parsed.data));
   });
 
   app.onError((e, c) => {

@@ -7,8 +7,9 @@ import {
   type Hex, type PublicClient, type Transport, type WalletClient,
 } from "viem";
 import {
-  ACTION, ASSET, TAG, batchSwapperAbi, marketsAbi, redeemPublicInputs, shieldedPoolAbi, spendPublicInputs,
-  ticketTerms, type RedeemArgs, type RedeemTerms, type SpendArgs,
+  ACTION, ASSET, TAG, batchSwapperAbi, decodeFundingData, marketsAbi, privacyPoolsDepositorAbi, redeemPublicInputs,
+  shieldedPoolAbi, spendPublicInputs, ticketTerms, type PpNoteData, type PpTransactProof, type RedeemArgs,
+  type RedeemTerms, type SpendArgs,
 } from "@quietodds/lib";
 import type { CircuitName, Prover } from "@quietodds/lib/prover";
 import type { FeePolicy } from "./config.ts";
@@ -32,6 +33,14 @@ export interface RedeemRequest {
   outCiphertext: Hex;
 }
 
+/** A Privacy Pools v2 withdrawal into a new QuietOdds note (PrivacyPoolsDepositor.fund). */
+export interface PpFundRequest {
+  proof: PpTransactProof;
+  /** encodeFundingData(...): bound into the proof's context. */
+  data: Hex;
+  noteData: PpNoteData[];
+}
+
 export interface RelayResult {
   txHash: Hex;
   status: "success" | "reverted";
@@ -51,6 +60,8 @@ export interface Quote {
     batchJoin: { usdc: string; weth: string };
     /** Ticket redeems pay in the batch's output asset. */
     redeem: { usdc: string; weth: string };
+    /** Funding from Privacy Pools; taken out of the withdrawn USDC. */
+    ppFund: { usdc: string };
   };
 }
 
@@ -69,6 +80,8 @@ export interface RelayerDeps {
   pool: Address;
   markets: Address;
   ethUsdFeed?: Address;
+  /** PrivacyPoolsDepositor. Unset: POST /pp-fund is off. */
+  ppDepositor?: Address;
   fees: FeePolicy;
   log?: (line: string) => void;
 }
@@ -76,7 +89,8 @@ export interface RelayerDeps {
 export function createRelayer(d: RelayerDeps) {
   const account = d.walletClient.account;
   const log = d.log ?? ((line: string) => console.log(line));
-  const inFlight = new Set<bigint>();
+  /** Calls being submitted, keyed by what makes them single-use (nullifier, new note). */
+  const inFlight = new Set<string>();
   let queue: Promise<unknown> = Promise.resolve();
   let cached: { at: number; quote: Quote; raw: Record<string, bigint> } | undefined;
 
@@ -114,6 +128,7 @@ export function createRelayer(d: RelayerDeps) {
       joinWeth: weth(d.fees.spendGas),
       redeemUsdc: usdc(d.fees.redeemGas),
       redeemWeth: weth(d.fees.redeemGas),
+      ppFundUsdc: usdc(d.fees.ppFundGas),
     };
     const quote: Quote = {
       relayer: account.address,
@@ -125,6 +140,7 @@ export function createRelayer(d: RelayerDeps) {
         bet: { usdc: raw.betUsdc.toString() },
         batchJoin: { usdc: raw.joinUsdc.toString(), weth: raw.joinWeth.toString() },
         redeem: { usdc: raw.redeemUsdc.toString(), weth: raw.redeemWeth.toString() },
+        ppFund: { usdc: raw.ppFundUsdc.toString() },
       },
     };
     cached = { at: Date.now(), quote, raw };
@@ -153,7 +169,7 @@ export function createRelayer(d: RelayerDeps) {
   }
 
   async function checkState(root: bigint, nullifierHash: bigint) {
-    if (inFlight.has(nullifierHash)) throw new RelayError(409, "this note is already being spent");
+    if (inFlight.has(`n:${nullifierHash}`)) throw new RelayError(409, "this note is already being spent");
     const [known, spent] = await Promise.all([
       d.publicClient.readContract({ address: d.pool, abi: shieldedPoolAbi, functionName: "isKnownRoot", args: [root] }),
       d.publicClient.readContract({ address: d.pool, abi: shieldedPoolAbi, functionName: "nullified", args: [nullifierHash] }),
@@ -167,10 +183,14 @@ export function createRelayer(d: RelayerDeps) {
   }
 
   /** Serialized so nonces never collide; one transaction at a time. */
-  function send(label: string, nullifierHash: bigint, call: { functionName: "spend" | "redeem"; args: readonly unknown[] }) {
-    inFlight.add(nullifierHash);
+  function send(
+    label: string,
+    key: string,
+    call: { address: Address; abi: readonly unknown[]; functionName: string; args: readonly unknown[] },
+  ) {
+    inFlight.add(key);
     const job = queue.then(async (): Promise<RelayResult> => {
-      const request = { address: d.pool, abi: shieldedPoolAbi, account, ...call } as const;
+      const request = { ...call, account } as const;
       try {
         // A revert here costs nothing; on chain it would cost the relayer gas.
         await d.publicClient.simulateContract(request as never);
@@ -196,7 +216,7 @@ export function createRelayer(d: RelayerDeps) {
       } catch (e) {
         throw toRelayError(e);
       } finally {
-        inFlight.delete(nullifierHash);
+        inFlight.delete(key);
       }
     });
     queue = job.catch(() => undefined);
@@ -230,7 +250,9 @@ export function createRelayer(d: RelayerDeps) {
       await checkState(a.root, a.nullifierHash);
       await verify("spend", r.proof, spendPublicInputs(a));
       const label = a.actionType === ACTION.BET ? "bet" : a.actionType === ACTION.BATCH_JOIN ? "join" : "withdraw";
-      return send(label, a.nullifierHash, {
+      return send(label, `n:${a.nullifierHash}`, {
+        address: d.pool,
+        abi: shieldedPoolAbi,
         functionName: "spend",
         args: [a, r.proof, r.changeCiphertext, r.outCiphertext],
       });
@@ -263,7 +285,38 @@ export function createRelayer(d: RelayerDeps) {
       await requireFee(a.fee, terms.assetOut === ASSET.WETH ? "redeemWeth" : "redeemUsdc");
       await checkState(a.root, a.nullifierHash);
       await verify("redeem", r.proof, redeemPublicInputs(a, terms));
-      return send("redeem", a.nullifierHash, { functionName: "redeem", args: [a, r.proof, r.outCiphertext] });
+      return send("redeem", `n:${a.nullifierHash}`, {
+        address: d.pool,
+        abi: shieldedPoolAbi,
+        functionName: "redeem",
+        args: [a, r.proof, r.outCiphertext],
+      });
+    },
+
+    /**
+     * Withdraws a Privacy Pools note straight into a new QuietOdds note. The
+     * Groth16 proof isn't checked here: the simulation runs PoolVault's own
+     * verifier for free, and it reverts before we pay gas if anything is off.
+     */
+    async ppFund(r: PpFundRequest): Promise<RelayResult> {
+      if (!d.ppDepositor) throw new RelayError(503, "Privacy Pools funding is not enabled on this relayer");
+      let f: ReturnType<typeof decodeFundingData>;
+      try {
+        f = decodeFundingData(r.data);
+      } catch {
+        throw new RelayError(400, "data is not abi.encode(precommitment, ciphertext, relayer, fee)");
+      }
+      // Self-submit (relayer 0) goes straight from the user's wallet, never through us.
+      checkCommon(f.relayer, [f.ciphertext]);
+      await requireFee(f.fee, "ppFundUsdc");
+      const key = `pc:${f.precommitment}`;
+      if (inFlight.has(key)) throw new RelayError(409, "this deposit is already being submitted");
+      return send("pp-fund", key, {
+        address: d.ppDepositor,
+        abi: privacyPoolsDepositorAbi,
+        functionName: "fund",
+        args: [r.proof, r.data, r.noteData],
+      });
     },
 
     async health() {
@@ -276,6 +329,7 @@ export function createRelayer(d: RelayerDeps) {
         relayer: account.address,
         chainId: d.walletClient.chain.id,
         pool: d.pool,
+        ppDepositor: d.ppDepositor ?? null,
         block: block.toString(),
         balanceWei: balance.toString(),
         queued: inFlight.size,
@@ -290,7 +344,8 @@ function toRelayError(e: unknown): RelayError {
   if (e instanceof RelayError) return e;
   if (e instanceof BaseError) {
     const revert = e.walk((x) => x instanceof ContractFunctionRevertedError) as ContractFunctionRevertedError | null;
-    if (revert) return new RelayError(409, `reverted: ${revert.data?.errorName ?? revert.reason ?? "unknown"}`);
+    // Errors from another contract (PoolVault) aren't in our ABI: show the selector.
+    if (revert) return new RelayError(409, `reverted: ${revert.data?.errorName ?? revert.reason ?? revert.signature ?? "unknown"}`);
     return new RelayError(503, `chain error: ${e.shortMessage}`);
   }
   return new RelayError(500, "internal error");

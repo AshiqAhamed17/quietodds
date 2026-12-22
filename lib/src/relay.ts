@@ -1,6 +1,7 @@
 // Client for the relayer's HTTP API. Bigints travel as decimal strings.
 import type { Hex } from "viem";
 import type { RedeemArgs, RedeemPlan, SpendArgs, SpendPlan } from "./witness.ts";
+import type { PpNoteData, PpTransactProof } from "./funding.ts";
 
 export interface RelayResult {
   txHash: Hex;
@@ -19,6 +20,7 @@ export interface RelayQuote {
     bet: { usdc: string };
     batchJoin: { usdc: string; weth: string };
     redeem: { usdc: string; weth: string };
+    ppFund: { usdc: string };
   };
 }
 
@@ -36,6 +38,20 @@ export const redeemBody = (plan: Pick<RedeemPlan, "args" | "outCiphertext">, pro
   args: strings<RedeemArgs>(plan.args),
   proof,
   outCiphertext: plan.outCiphertext,
+});
+
+const dec = (v: bigint) => v.toString();
+
+/** POST /pp-fund body: the Privacy Pools proof plus the bound funding data. */
+export const ppFundBody = (proof: PpTransactProof, data: Hex, noteData: readonly PpNoteData[]) => ({
+  proof: {
+    pA: proof.pA.map(dec),
+    pB: proof.pB.map((row) => row.map(dec)),
+    pC: proof.pC.map(dec),
+    pubSignals: proof.pubSignals.map((row) => row.map(dec)),
+  },
+  data,
+  noteData: noteData.map((n) => ({ hint: n.hint, data: n.data })),
 });
 
 export class RelayerHttpError extends Error {
@@ -62,4 +78,5 @@ export const relayerApi = (baseUrl: string, fetchFn: typeof fetch = fetch) => ({
   health: () => call<Record<string, unknown>>(`${baseUrl}/health`, undefined, fetchFn),
   spend: (body: ReturnType<typeof spendBody>) => call<RelayResult>(`${baseUrl}/spend`, post(body), fetchFn),
   redeem: (body: ReturnType<typeof redeemBody>) => call<RelayResult>(`${baseUrl}/redeem`, post(body), fetchFn),
+  ppFund: (body: ReturnType<typeof ppFundBody>) => call<RelayResult>(`${baseUrl}/pp-fund`, post(body), fetchFn),
 });

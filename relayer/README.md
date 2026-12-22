@@ -10,10 +10,11 @@ address and fee, so it can only submit a call exactly as the user built it.
 | `GET /fee-quote` | minimum fee per call kind, in USDC/WETH base units |
 | `POST /spend` | `{ args: SpendArgs, proof, changeCiphertext, outCiphertext }` (bet or withdraw) |
 | `POST /redeem` | `{ args: RedeemArgs, proof, outCiphertext }` |
+| `POST /pp-fund` | `{ proof, data, noteData }`: a Privacy Pools v2 withdrawal into a new private note, through `PrivacyPoolsDepositor.fund` |
 
 Live: https://quietodds-relayer.vercel.app
 
-Bigints are decimal strings; `spendBody` / `redeemBody` / `relayerApi` in `@quietodds/lib` build them.
+Bigints are decimal strings; `spendBody` / `redeemBody` / `ppFundBody` / `relayerApi` in `@quietodds/lib` build them.
 
 Before sending, it checks the proof names this relayer and pays at least the
 quoted fee, the root is known and the nullifier unspent, then verifies the proof
@@ -21,16 +22,22 @@ with bb.js and simulates the call. Gas limits come from the node's estimate
 (Sepolia prices storage far above what local tooling assumes). Sends are
 serialized; a nullifier already in flight is refused.
 
+For `/pp-fund`, `data` is `encodeFundingData({ precommitment, ciphertext, relayer, fee })`,
+which the Privacy Pools proof binds. The relayer checks it names this relayer
+and pays the quoted `ppFund` fee, then simulates: the simulation runs PoolVault's
+own Groth16 verifier, so a bad proof is refused before any gas is spent. A
+self-submit (`relayer` = zero, fee 0) is sent from the user's wallet instead.
+
 No request bodies, IPs or ciphertexts are logged; the rate limiter keeps
 per-IP counters for one minute only.
 
 ```sh
 npm start            # reads ../.env: RELAYER_PRIVATE_KEY, SEPOLIA_RPC_URL
-npm test             # anvil + DeployLocal + full deposit/bet/redeem/withdraw
+npm test             # anvil + DeployLocal + full deposit/bet/redeem/withdraw + pp-fund (mock vault)
 ```
 
 Optional env: `PORT` (8787), `CORS_ORIGIN` (*), `RELAYER_RPC_URL`,
-`RELAYER_SPEND_GAS`, `RELAYER_REDEEM_GAS`, `RELAYER_MIN_FEE_USDC`.
+`RELAYER_SPEND_GAS`, `RELAYER_REDEEM_GAS`, `RELAYER_PP_FUND_GAS`, `RELAYER_MIN_FEE_USDC`.
 
 ## Deploy (Vercel)
 

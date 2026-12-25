@@ -34,15 +34,16 @@ No request bodies, IPs or ciphertexts are logged; the rate limiter keeps
 per-IP counters for one minute only.
 
 ```sh
-npm start            # reads ../.env: RELAYER_PRIVATE_KEY, SEPOLIA_RPC_URL
+npm start            # reads ../.env: RELAYER_PRIVATE_KEY, SEPOLIA_RPC_URL (or RELAYER_RPC_URL)
 npm test             # anvil + DeployLocal + full deposit/bet/redeem/withdraw + pp-fund (mock vault)
 ```
 
-Optional env: `PORT` (8787), `CORS_ORIGIN` (*), `RELAYER_RPC_URL`,
+Optional env: `CHAIN_ID` (11155111; any chain in `lib/src/deployments.ts`, which then
+needs `RELAYER_RPC_URL`), `PORT` (8787), `CORS_ORIGIN` (*), `RELAYER_RPC_URL`,
 `RELAYER_SPEND_GAS`, `RELAYER_REDEEM_GAS`, `RELAYER_PP_FUND_GAS`, `RELAYER_MIN_FEE_USDC`,
 `RELAYER_MAX_FEE_USDC`, `RELAYER_MAX_FEE_WETH`.
 
-Fees follow gas cost between a floor (0.05 USDC) and an optional cap. On Sepolia
+Fees follow gas cost between a floor (0.05 USDC) and an optional cap. On testnets
 the cap is on by default at 0.10 USDC / 0.00005 WETH per call: testnet gas is
 free, so the relayer pays the rest during a gas spike. Set a cap to `none` to
 turn it off. Keep the relayer topped up with Sepolia ETH: with the cap on,

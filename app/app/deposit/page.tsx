@@ -48,10 +48,11 @@ export default function DepositPage() {
   );
 }
 
+/// Privacy Pools and Gloam only show on a chain where they're live (DEPLOYMENT).
 const SOURCES = [
-  { id: "wallet", label: "From wallet" },
-  { id: "privacyPools", label: "From Privacy Pools" },
-  { id: "gloam", label: "From Gloam" },
+  { id: "wallet", label: "From wallet", live: true },
+  { id: "privacyPools", label: "From Privacy Pools", live: !!DEPLOYMENT.privacyPools },
+  { id: "gloam", label: "From Gloam", live: !!DEPLOYMENT.gloam },
 ] as const;
 
 function Deposit() {
@@ -60,7 +61,7 @@ function Deposit() {
     <section className="panel">
       <h2>Deposit</h2>
       <div className="chart-toggle" role="tablist" aria-label="Fund from">
-        {SOURCES.map((s) => (
+        {SOURCES.filter((s) => s.live).map((s) => (
           <button key={s.id} role="tab" aria-selected={source === s.id} className={source === s.id ? "on" : ""} onClick={() => setSource(s.id)}>
             {s.label}
           </button>
@@ -158,8 +159,8 @@ function WalletDeposit() {
 }
 
 const DESTINATIONS = [
-  { id: "address", label: "To an address" },
-  { id: "gloam", label: "To Gloam" },
+  { id: "address", label: "To an address", live: true },
+  { id: "gloam", label: "To Gloam", live: !!DEPLOYMENT.gloam },
 ] as const;
 
 function Withdraw() {
@@ -168,7 +169,7 @@ function Withdraw() {
     <section className="panel" id="withdraw">
       <h2>Withdraw privately</h2>
       <div className="chart-toggle" role="tablist" aria-label="Withdraw to">
-        {DESTINATIONS.map((d) => (
+        {DESTINATIONS.filter((d) => d.live).map((d) => (
           <button key={d.id} role="tab" aria-selected={dest === d.id} className={dest === d.id ? "on" : ""} onClick={() => setDest(d.id)}>
             {d.label}
           </button>

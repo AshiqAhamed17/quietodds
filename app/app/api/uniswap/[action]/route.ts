@@ -1,12 +1,12 @@
 // Server-side proxy to the Uniswap Trading API. The API key (UNISWAP_API_KEY)
 // stays on the server; the browser only ever talks to this route.
 import { NextResponse, type NextRequest } from "next/server";
+import { CHAIN } from "@/lib/contract";
 
 export const runtime = "nodejs";
 
 const BASE = "https://trade-api.gateway.uniswap.org/v1";
 const ACTIONS = new Set(["quote", "check_approval", "swap"]);
-const SEPOLIA = 11155111;
 const MAX_BODY = 64 * 1024;
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ action: string }> }) {
@@ -25,7 +25,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ action: st
   }
   // Only the chain this app is deployed on.
   const chain = body.tokenInChainId ?? body.chainId ?? (body.quote as { chainId?: number } | undefined)?.chainId;
-  if (chain !== undefined && Number(chain) !== SEPOLIA) return NextResponse.json({ error: "Sepolia only" }, { status: 400 });
+  if (chain !== undefined && Number(chain) !== CHAIN.id) return NextResponse.json({ error: `${CHAIN.name} only` }, { status: 400 });
 
   const res = await fetch(`${BASE}/${action}`, {
     method: "POST",

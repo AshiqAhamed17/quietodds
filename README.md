@@ -146,6 +146,8 @@ cd cre && cre workflow simulate resolver --target staging-settings \
   --non-interactive --trigger-index 0 -e ../.env --broadcast
 ```
 
+Its target configs (`config.staging.json`, `config.production.json`) are generated from `deployments/*.json`: run `bun run sync-config` in `cre/resolver/` after a redeploy.
+
 We run it with `simulate --broadcast` (real reports to Sepolia through the simulation forwarder), not on a deployed DON.
 
 ## Funding from Privacy Pools
@@ -280,6 +282,8 @@ npm run dev -w app                      # http://localhost:3000
 npm run dev -w relayer                  # http://localhost:8787
 npm run markets -w scripts -- demo 8    # short test markets that close in 8 min
 ```
+
+**Chains.** Every address comes from `deployments/*.json`: `deployments/<network>.json` holds a chain's external contracts (tokens, Uniswap, Chainlink, CRE, Privacy Pools, Gloam, Anon-RPC), and `quietodds-<network>.json` and its siblings hold ours. The app reads `NEXT_PUBLIC_CHAIN_ID` and the relayer reads `CHAIN_ID`; both default to Sepolia, and Privacy Pools, Gloam and Anon-RPC switch off on a chain whose files don't list them. The forge scripts pick the files from the RPC's chain id ([`script/Network.sol`](contracts/script/Network.sol)), and `bun run sync-config` in `cre/resolver/` regenerates the CRE target configs from the same files (a test fails if they drift). A new chain is its JSON files plus one entry in [`lib/src/deployments.ts`](lib/src/deployments.ts).
 
 Toolchain: Node 24, Foundry, Nargo 1.0.0-beta.25 with bb, Bun (for CRE) and Lean via elan. CI runs the same checks on every push: see [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 

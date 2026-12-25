@@ -21,7 +21,7 @@ import type { FundingSource, ShieldNote, SourceBalance } from "./types";
 type Wallet = WalletClient<Transport, Chain, Account>;
 
 export const PP_APP_URL = "https://v2.privacypools.com";
-const PP_RPC = "https://ethereum-sepolia-rpc.publicnode.com";
+const PP_RPC = DEPLOYMENT.publicRpc;
 const ASP_URL = "https://api-dev.0xbow.io";
 /// Creation block of the earliest V9 contract (the keystore), from Etherscan:
 /// scanning from here instead of 0 makes note discovery much faster.
@@ -152,6 +152,7 @@ const sum = (ns: PpNote[]) => ns.reduce((s, n) => s + BigInt(n.value), 0n);
 
 export async function connectPrivacyPools(wallet: Wallet): Promise<PrivacyPoolsSource> {
   const session = await openSession(wallet);
+  if (!DEPLOYMENT.privacyPools) throw new Error(`Privacy Pools funding isn't live on ${CHAIN.name}`);
   const depositor = DEPLOYMENT.privacyPools.depositor;
   let synced: PpNote[] | null = null;
 

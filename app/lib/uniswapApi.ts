@@ -3,6 +3,8 @@
 /// The Uniswap Trading API, through our server route (the API key never reaches
 /// the browser). It routes across Uniswap's public pools but can't pass
 /// hookData, so it can't shield; we use it for comparison quotes and plain swaps.
+import { CHAIN } from "./contract";
+
 export const ETH = "0x0000000000000000000000000000000000000000" as const;
 
 export interface ApiQuote {
@@ -35,15 +37,15 @@ export const uniswapApi = {
     post<ApiQuote>("quote", {
       type: "EXACT_INPUT",
       amount: p.amount.toString(),
-      tokenInChainId: 11155111,
-      tokenOutChainId: 11155111,
+      tokenInChainId: CHAIN.id,
+      tokenOutChainId: CHAIN.id,
       tokenIn: p.tokenIn,
       tokenOut: p.tokenOut,
       swapper: p.swapper,
       routingPreference: "BEST_PRICE",
     }),
   checkApproval: (p: { walletAddress: string; token: string; amount: bigint }) =>
-    post<{ approval: ApiTx | null }>("check_approval", { walletAddress: p.walletAddress, token: p.token, amount: p.amount.toString(), chainId: 11155111 }),
+    post<{ approval: ApiTx | null }>("check_approval", { walletAddress: p.walletAddress, token: p.token, amount: p.amount.toString(), chainId: CHAIN.id }),
   swap: (q: ApiQuote, signature?: `0x${string}`) =>
     post<{ swap: ApiTx }>("swap", signature && q.permitData ? { quote: q.quote, signature, permitData: q.permitData } : { quote: q.quote }),
 };

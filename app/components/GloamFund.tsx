@@ -120,7 +120,7 @@ export function GloamFund() {
         Public: that a Gloam note of this size cashed out into QuietOdds. Hidden: which note, your wallet, and who owns the
         QuietOdds balance.
       </p>
-      <a className="doclink mono" href={explorerAddress(DEPLOYMENT.gloam.bridge)} target="_blank" rel="noreferrer">
+      <a className="doclink mono" href={explorerAddress(DEPLOYMENT.gloam!.bridge)} target="_blank" rel="noreferrer">
         GloamBridge ↗
       </a>
       <ActionStatus

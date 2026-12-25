@@ -26,8 +26,8 @@ import { DEPLOYMENT, Status, erc20Abi, explorerAddress } from "@/lib/contract";
 import { isClosed, isListed, useMarkets } from "@/hooks/useMarkets";
 import { usdc } from "@/lib/format";
 
-/// Uniswap's v4 Quoter on Sepolia: simulates the swap through our hook (fee rule included).
-const QUOTER = "0x68aFa8b853cAa7a2D40B0F6AEE5C4DbC147C8244" as const;
+/// Uniswap's v4 Quoter: simulates the swap through our hook (fee rule included).
+const QUOTER = DEPLOYMENT.quoter;
 const quoterAbi = [
   {
     type: "function",

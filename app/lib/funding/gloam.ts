@@ -20,7 +20,8 @@ type Wallet = WalletClient<Transport, Chain, Account>;
 type Sdk = typeof import("@gloamtrade/sdk");
 
 export const GLOAM_APP_URL = "https://www.gloam.trade";
-const { vault: VAULT, bridge: BRIDGE, vaultDeployBlock: VAULT_DEPLOY_BLOCK } = DEPLOYMENT.gloam;
+/// The Gloam tabs only show on a chain with Gloam (deposit/page.tsx), so these are set wherever they're used.
+const { vault: VAULT, bridge: BRIDGE, vaultDeployBlock: VAULT_DEPLOY_BLOCK } = DEPLOYMENT.gloam ?? ({} as NonNullable<typeof DEPLOYMENT.gloam>);
 const USDC = DEPLOYMENT.usdc;
 const TICKETS_KEY = "quietodds:gloam-tickets";
 

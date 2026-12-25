@@ -1,18 +1,19 @@
 import { parseAbi } from "viem";
-import { sepolia as chain } from "wagmi/chains";
-import { sepolia as deployment } from "@quietodds/lib";
+import { chainIdFrom, chainOf, deploymentFor } from "@quietodds/lib";
 
 export { batchSwapperAbi, marketsAbi, shieldedPoolAbi } from "@quietodds/lib";
 
-/// QuietOdds runs on Ethereum Sepolia. Addresses come from deployments/*.json
-/// through @quietodds/lib, the same source the relayer and scripts use.
-export const CHAIN = chain;
+/// The chain this build serves: NEXT_PUBLIC_CHAIN_ID, Sepolia when unset. Addresses
+/// come from deployments/*.json through @quietodds/lib, the same source the
+/// relayer and scripts use.
+const deployment = deploymentFor(chainIdFrom(process.env.NEXT_PUBLIC_CHAIN_ID));
+export const CHAIN = chainOf(deployment);
 export const DEPLOYMENT = deployment;
-export const EXPLORER = "https://sepolia.etherscan.io";
+export const EXPLORER = deployment.explorer;
 export const REPO = "https://github.com/AshiqAhamed17/quietodds";
 /// Shown in the nav: "Public beta · Sepolia testnet" now, the chain name on mainnet.
-export const NETWORK_LABEL = chain.testnet ? `${chain.name} testnet` : chain.name;
-export const IS_TESTNET = !!chain.testnet;
+export const NETWORK_LABEL = deployment.testnet ? `${deployment.label} testnet` : deployment.label;
+export const IS_TESTNET = deployment.testnet;
 export const RELAYER_URL = process.env.NEXT_PUBLIC_RELAYER_URL ?? "https://quietodds-relayer.vercel.app";
 
 export const USDC_DECIMALS = 6;
@@ -35,12 +36,8 @@ export enum Source {
   Sports = 1,
 }
 
-/// Verified Sepolia price feeds → human labels.
-export const FEEDS: Record<string, { asset: string; unit: string }> = {
-  "0x694aa1769357215de4fac081bf1f309adc325306": { asset: "ETH", unit: "USD" },
-  "0x1b44f3514812d835eb1bdb0acb33d3fa3351ee43": { asset: "BTC", unit: "USD" },
-  "0xc59e3633baac79493d908e63626716e204a45edf": { asset: "LINK", unit: "USD" },
-};
+/// Verified price feeds on this chain → human labels.
+export const FEEDS = deployment.priceFeeds;
 
 export function feedLabel(feed: string): { asset: string; unit: string } {
   return FEEDS[feed.toLowerCase()] ?? { asset: "Feed", unit: "USD" };

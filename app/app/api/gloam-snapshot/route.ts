@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-const RPC = process.env.POOL_SNAPSHOT_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
+const RPC = process.env.POOL_SNAPSHOT_RPC_URL ?? DEPLOYMENT.publicRpc;
 
 /// publicnode is load-balanced, and some of its nodes have pruned old logs ("pruned
 /// history unavailable"). The Gloam SDK takes that answer as final, so ask again here:
@@ -32,6 +32,7 @@ const client = createPublicClient({ chain: CHAIN, transport: http(RPC, { retryCo
 const json = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x));
 
 export async function GET() {
+  if (!DEPLOYMENT.gloam) return NextResponse.json({ error: "no Gloam on this chain" }, { status: 404 });
   const { vault, vaultDeployBlock } = DEPLOYMENT.gloam;
   try {
     const events = await readWalletScanEvents(client as never, {

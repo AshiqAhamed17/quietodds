@@ -11,5 +11,5 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["bun"]
   },
-  "include": ["main.ts", "logic.ts", "main.test.ts"]
+  "include": ["main.ts", "logic.ts", "main.test.ts", "targets.ts", "sync-config.ts"]
 }

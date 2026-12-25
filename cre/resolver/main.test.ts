@@ -16,6 +16,7 @@ import {
 	upkeepActions,
 } from './logic'
 import { initWorkflow } from './main'
+import { TARGETS, render } from './targets'
 
 const event = (name: string, completed: boolean, home: string, away: string) => ({
 	competitions: [
@@ -133,5 +134,13 @@ describe('raceOutcome', () => {
 	})
 	test('espnOutcome routes racing refs', () => {
 		expect(espnOutcome('espn:racing/f1:600057447', race('STATUS_FINAL', true, 'Kimi Antonelli'), 4, sides.join('|'))).toBe(0)
+	})
+})
+
+describe('CRE target configs', () => {
+	test('match deployments/*.json (run `bun run sync-config` after a deploy)', async () => {
+		for (const target of Object.keys(TARGETS) as (keyof typeof TARGETS)[]) {
+			expect(await Bun.file(`${import.meta.dir}/${TARGETS[target].file}`).text()).toBe(await render(target))
+		}
 	})
 })

@@ -1,5 +1,6 @@
 // Fee quotes without a chain: stub clients with a chosen base fee.
 import { describe, expect, it } from "vitest";
+import { sepolia } from "@quietodds/lib";
 import { defaultFees, loadConfig, type FeePolicy } from "../src/config.ts";
 import { createRelayer } from "../src/relayer.ts";
 
@@ -54,5 +55,20 @@ describe("fee caps from the environment", () => {
   it("takes a custom cap, or none", () => {
     expect(loadConfig({ ...env, RELAYER_MAX_FEE_USDC: "250000" }).fees.maxUsdc).toBe(250_000n);
     expect(loadConfig({ ...env, RELAYER_MAX_FEE_USDC: "none" }).fees.maxUsdc).toBeUndefined();
+  });
+});
+
+describe("chain from the environment", () => {
+  const env = { RELAYER_PRIVATE_KEY: `0x${"11".repeat(32)}`, RELAYER_RPC_URL: "http://localhost:8545" };
+
+  it("defaults to Sepolia and takes its addresses from the deployment", () => {
+    const cfg = loadConfig(env);
+    expect(cfg.chainId).toBe(sepolia.chainId);
+    expect(cfg.pool).toBe(sepolia.pool);
+    expect(cfg.gloam?.bridge).toBe(sepolia.gloam?.bridge);
+  });
+
+  it("refuses a chain QuietOdds isn't deployed on", () => {
+    expect(() => loadConfig({ ...env, CHAIN_ID: "1" })).toThrow(/isn't deployed on chain 1/);
   });
 });

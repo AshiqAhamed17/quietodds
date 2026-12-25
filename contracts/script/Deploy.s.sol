@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.27;
 
-import {Script, console} from "forge-std/Script.sol";
+import {console} from "forge-std/Script.sol";
+import {Network} from "./Network.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SpendVerifier} from "../src/verifiers/SpendVerifier.sol";
 import {RedeemVerifier} from "../src/verifiers/RedeemVerifier.sol";
@@ -13,20 +14,20 @@ import {IPoolManager} from "@uniswap/v4-core/src/interfaces/IPoolManager.sol";
 import {AggregatorV3Interface} from "@chainlink/contracts/src/v0.8/shared/interfaces/AggregatorV3Interface.sol";
 import {ResolverReceiver} from "../src/ResolverReceiver.sol";
 
-/// Deploys the QuietOdds core on Sepolia and wires it together.
+/// Deploys the QuietOdds core and wires it together, on the chain the RPC is for.
 ///   forge script script/Deploy.s.sol --rpc-url sepolia --broadcast --verify
-/// Writes the addresses to deployments/quietodds-sepolia.json.
-contract Deploy is Script {
-    // Verified in deployments/sepolia.json
-    address constant USDC = 0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238;
-    address constant WETH = 0xfFf9976782d46CC05630D1f6eBAb18b2324d6B14;
-    address constant POOL_MANAGER = 0xE03A1074c86CFeDd5C142C4F04F1a1536e203543;
-    address constant ETH_USD_FEED = 0x694AA1769357215DE4FAC081bf1f309aDC325306;
-    // CRE MockKeystoneForwarder, used by `cre workflow simulate --broadcast`.
-    // Switch with ResolverReceiver.setForwarder for a deployed workflow.
-    address constant CRE_SIM_FORWARDER = 0x15fC6ae953E024d975e77382eEeC56A9101f9F88;
-
+/// External addresses come from deployments/<network>.json; QuietOdds' go to
+/// deployments/quietodds-<network>.json.
+contract Deploy is Network {
     function run() external {
+        address USDC = ext(".tokens.USDC.address");
+        address WETH = ext(".tokens.WETH.address");
+        address POOL_MANAGER = ext(".uniswapV4.PoolManager");
+        address ETH_USD_FEED = ext(".chainlinkFeeds.ETH_USD");
+        // CRE MockKeystoneForwarder, used by `cre workflow simulate --broadcast`.
+        // Switch with ResolverReceiver's forwarder timelock for a deployed workflow.
+        address CRE_SIM_FORWARDER = ext(".cre.simulationForwarder");
+
         uint256 pk = vm.envUint("DEPLOYER_PRIVATE_KEY");
         address deployer = vm.addr(pk);
 
@@ -59,7 +60,7 @@ contract Deploy is Script {
         vm.serializeAddress(k, "ResolverReceiver", address(receiver));
         vm.serializeAddress(k, "BatchSwapper", address(batches));
         string memory json = vm.serializeAddress(k, "ShieldedPool", address(pool));
-        vm.writeJson(json, "../deployments/quietodds-sepolia.json");
+        vm.writeJson(json, deploymentPath("quietodds"));
 
         console.log("ShieldedPool     ", address(pool));
         console.log("Markets          ", address(markets));

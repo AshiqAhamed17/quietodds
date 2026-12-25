@@ -15,7 +15,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // The same node the browser reads (app/lib/anonRpc.ts), unless a full-history RPC is configured.
-const RPC = process.env.POOL_SNAPSHOT_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
+const RPC = process.env.POOL_SNAPSHOT_RPC_URL ?? DEPLOYMENT.publicRpc;
 const client = createPublicClient({ chain: CHAIN, transport: http(RPC) });
 
 export async function GET() {

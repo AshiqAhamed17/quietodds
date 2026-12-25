@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { FEEDS } from "@/lib/contract";
 
 export interface Candle {
   time: number; // unix seconds (UTCTimestamp)
@@ -10,13 +11,14 @@ export interface Candle {
   close: number;
 }
 
-/// Verified Sepolia feed → Coinbase spot product. Only crypto has a keyless
-/// exchange candle source; gold/forex fall back to the line chart.
-const COINBASE_PRODUCT: Record<string, string> = {
-  "0x694aa1769357215de4fac081bf1f309adc325306": "ETH-USD",
-  "0x1b44f3514812d835eb1bdb0acb33d3fa3351ee43": "BTC-USD",
-  "0xc59e3633baac79493d908e63626716e204a45edf": "LINK-USD",
-};
+/// Verified feed → Coinbase spot product. Only crypto has a keyless exchange
+/// candle source; gold/forex fall back to the line chart.
+const CRYPTO = new Set(["ETH", "BTC", "LINK"]);
+const COINBASE_PRODUCT: Record<string, string> = Object.fromEntries(
+  Object.entries(FEEDS)
+    .filter(([, f]) => CRYPTO.has(f.asset))
+    .map(([feed, f]) => [feed, `${f.asset}-${f.unit}`]),
+);
 
 /// The Coinbase product for a feed, or null if we have no candle source for it.
 export function candleProductForFeed(feed?: string): string | null {

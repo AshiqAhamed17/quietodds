@@ -1,5 +1,10 @@
 {
   "chainId": 11155111,
+  "name": "sepolia",
+  "label": "Sepolia",
+  "testnet": true,
+  "explorer": "https://sepolia.etherscan.io",
+  "publicRpc": "https://ethereum-sepolia-rpc.publicnode.com",
   "_verified": "2026-11-06: every address below has code on Sepolia; tokens/feeds checked via symbol()/description(); PositionManager and StateView point at this PoolManager.",
   "_sources": {
     "uniswap": "https://developers.uniswap.org/llms.mdx/docs/protocols/v4/deployments",
@@ -39,5 +44,13 @@
   "anonRpc": {
     "noxSpecifier": "0x35133267A8F7EC35046a83DCA0f4Ca8A6e1b7A9A"
   },
-  "quietodds": "see quietodds-sepolia.json"
+  "privacyPools": {
+    "PoolVault": "0x09b94d3127019298757A6ceeB7911922085f7C01"
+  },
+  "gloam": {
+    "GloamVault": "0x465EbfcdE1e384C7B1e8388E1aFEA95438c7A0ef",
+    "GloamVaultDeployBlock": 11992914,
+    "PayMemoBoard": "0x8699D015087dE6D25d55d5ceB63b34b9d773f135"
+  },
+  "quietodds": "quietodds-sepolia.json, hook-sepolia.json, privacy-pools-sepolia.json, gloam-sepolia.json, board-sepolia.json"
 }

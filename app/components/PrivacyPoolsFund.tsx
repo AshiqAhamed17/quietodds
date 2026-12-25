@@ -126,7 +126,7 @@ export function PrivacyPoolsFund() {
         paid in, and how much. Hidden: which note, your wallet, and who owns the QuietOdds balance. One note must cover
         the amount plus the fee; the rest stays in Privacy Pools as change.
       </p>
-      <a className="doclink mono" href={explorerAddress(DEPLOYMENT.privacyPools.depositor)} target="_blank" rel="noreferrer">
+      <a className="doclink mono" href={explorerAddress(DEPLOYMENT.privacyPools!.depositor)} target="_blank" rel="noreferrer">
         PrivacyPoolsDepositor ↗
       </a>
       <ActionStatus

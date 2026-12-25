@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.26;
 
-import {Script, console} from "forge-std/Script.sol";
+import {console} from "forge-std/Script.sol";
+import {Network} from "./Network.sol";
 import {Markets} from "../src/Markets.sol";
 
 /// Creates the curated launch markets.
@@ -9,13 +10,12 @@ import {Markets} from "../src/Markets.sol";
 /// Sports sourceRef = "espn:<sport>/<league>:<eventId>", sides = home|draw|away,
 /// resolved by the CRE workflow from ESPN's public scoreboard.
 /// Price markets: side 0 = NO, side 1 = YES (feed price > threshold at close).
-contract CreateMarkets is Script {
-    address constant ETH_USD = 0x694AA1769357215DE4FAC081bf1f309aDC325306;
-    address constant BTC_USD = 0x1b44F3514812d835EB1BDB0acB33d3fA3351Ee43;
-
+contract CreateMarkets is Network {
     function run() external {
         uint256 pk = vm.envUint("DEPLOYER_PRIVATE_KEY");
-        Markets markets = Markets(vm.parseJsonAddress(vm.readFile("../deployments/quietodds-sepolia.json"), ".Markets"));
+        address ETH_USD = ext(".chainlinkFeeds.ETH_USD");
+        address BTC_USD = ext(".chainlinkFeeds.BTC_USD");
+        Markets markets = Markets(deployed("quietodds", ".Markets"));
 
         vm.startBroadcast(pk);
         _price(markets, "Will ETH be above $2,300 at 18:00 UTC on Nov 6?", 1793988000, ETH_USD, 2300e8);

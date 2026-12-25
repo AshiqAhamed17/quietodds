@@ -1,13 +1,14 @@
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { Address, Hex } from "viem";
-import { sepolia as sepoliaDeployment } from "@quietodds/lib";
+import { chainIdFrom, deploymentFor } from "@quietodds/lib";
 
 const ROOT_ENV = fileURLToPath(new URL("../../.env", import.meta.url));
 
 export interface Config {
   rpcUrl: string;
   privateKey: Hex;
+  /** CHAIN_ID; the default chain (Sepolia) when unset. */
   chainId: number;
   pool: Address;
   markets: Address;
@@ -65,7 +66,7 @@ export const defaultFees: FeePolicy = {
 };
 
 const big = (v: string | undefined, d: bigint) => (v ? BigInt(v) : d);
-/** Sepolia ETH is free: cap fees at 0.10 USDC / 0.00005 WETH unless told otherwise. */
+/** Testnet ETH is free: cap fees at 0.10 USDC / 0.00005 WETH unless told otherwise. */
 const TESTNET_CAP = { usdc: 100_000n, weth: 50_000_000_000_000n };
 /** "none" turns a cap off; unset keeps the network's default. */
 const cap = (v: string | undefined, d: bigint | undefined) => (v === "none" ? undefined : v ? BigInt(v) : d);
@@ -74,18 +75,20 @@ export function loadConfig(env = process.env): Config {
   if (existsSync(ROOT_ENV) && env === process.env) process.loadEnvFile(ROOT_ENV);
   const privateKey = env.RELAYER_PRIVATE_KEY as Hex | undefined;
   if (!privateKey) throw new Error("RELAYER_PRIVATE_KEY is not set");
-  const rpcUrl = env.RELAYER_RPC_URL ?? env.SEPOLIA_RPC_URL;
-  if (!rpcUrl) throw new Error("SEPOLIA_RPC_URL is not set");
-  const testnet = sepoliaDeployment.chainId === 11155111;
+  const d = deploymentFor(chainIdFrom(env.CHAIN_ID));
+  // SEPOLIA_RPC_URL is the old name, kept so existing Sepolia setups still work.
+  const rpcUrl = env.RELAYER_RPC_URL ?? (d.name === "sepolia" ? env.SEPOLIA_RPC_URL : undefined);
+  if (!rpcUrl) throw new Error(`RELAYER_RPC_URL is not set (an RPC for ${d.label})`);
+  const testnet = d.testnet;
   return {
     rpcUrl,
     privateKey,
-    chainId: sepoliaDeployment.chainId,
-    pool: sepoliaDeployment.pool,
-    markets: sepoliaDeployment.markets,
-    ppDepositor: sepoliaDeployment.privacyPools.depositor,
-    gloam: { bridge: sepoliaDeployment.gloam.bridge, board: sepoliaDeployment.gloam.board },
-    ethUsdFeed: sepoliaDeployment.ethUsdFeed,
+    chainId: d.chainId,
+    pool: d.pool,
+    markets: d.markets,
+    ppDepositor: d.privacyPools?.depositor,
+    gloam: d.gloam && { bridge: d.gloam.bridge, board: d.gloam.board },
+    ethUsdFeed: d.ethUsdFeed,
     port: Number(env.PORT ?? 8787),
     corsOrigin: env.CORS_ORIGIN ?? "*",
     fees: {

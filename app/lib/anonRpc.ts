@@ -8,16 +8,19 @@
 /// it; if it can't start, reads fall back to the direct RPC and the badge says
 /// so. Wallet transactions go through the wallet's own RPC and are not covered.
 
-export const SEPOLIA_RPC = "https://ethereum-sepolia-rpc.publicnode.com";
-/// The Nox specifier contract on Sepolia (deployments/sepolia.json).
-const NOX_SPECIFIER = "0x35133267A8F7EC35046a83DCA0f4Ca8A6e1b7A9A";
+import { DEPLOYMENT } from "./contract";
+
+/// The Nox specifier contract for this chain (deployments/<chain>.json). A chain
+/// without one has no Anon-RPC: reads go direct and the toggle stays off.
+const NOX_SPECIFIER = DEPLOYMENT.anonRpc?.noxSpecifier;
+export const ANON_AVAILABLE = !!NOX_SPECIFIER;
 const PREF_KEY = "quietodds:anon-rpc";
 const READY_TIMEOUT_MS = 45_000;
 
 export type AnonStatus = "off" | "connecting" | "on" | "failed";
 
 let status: AnonStatus = "off";
-let enabled = true;
+let enabled = ANON_AVAILABLE;
 let worker: { fetch: typeof fetch; close(): void } | null = null;
 let starting: Promise<boolean> | null = null;
 let calls = 0;
@@ -37,15 +40,15 @@ export function subscribeAnon(l: () => void) {
 /// Reads the user's choice (default on). Called once on the client.
 export function loadAnonPreference() {
   try {
-    enabled = localStorage.getItem(PREF_KEY) !== "off";
+    enabled = ANON_AVAILABLE && localStorage.getItem(PREF_KEY) !== "off";
   } catch {
-    enabled = true;
+    enabled = ANON_AVAILABLE;
   }
   if (!enabled) set("off");
 }
 
 export function setAnonEnabled(on: boolean) {
-  enabled = on;
+  enabled = on && ANON_AVAILABLE;
   try {
     localStorage.setItem(PREF_KEY, on ? "on" : "off");
   } catch {
@@ -65,7 +68,7 @@ export function setAnonEnabled(on: boolean) {
 /// Used once, only to read the public specifier contract; not anonymized.
 const bootstrap = {
   request: async ({ method, params }: { method: string; params?: unknown }) => {
-    const res = await fetch(SEPOLIA_RPC, {
+    const res = await fetch(DEPLOYMENT.publicRpc, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),

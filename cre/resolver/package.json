@@ -5,7 +5,8 @@
   "private": true,
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "sync-config": "bun sync-config.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

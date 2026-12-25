@@ -1,16 +1,16 @@
 import { http, createConfig } from "wagmi";
-import { sepolia } from "wagmi/chains";
 import { injected } from "wagmi/connectors";
-import { SEPOLIA_RPC, anonFetch } from "./anonRpc";
+import { CHAIN, DEPLOYMENT } from "./contract";
+import { anonFetch } from "./anonRpc";
 
-/// Ethereum Sepolia only, injected wallet (MetaMask, Rabby, ...). Every read
-/// goes through Anon-RPC (see anonRpc.ts), batched so each mixnet round trip
-/// carries as many calls as possible.
+/// The one chain this build serves (contract.ts), injected wallet (MetaMask,
+/// Rabby, ...). Every read goes through Anon-RPC where the chain has it (see
+/// anonRpc.ts), batched so each mixnet round trip carries as many calls as possible.
 export const config = createConfig({
-  chains: [sepolia],
+  chains: [CHAIN],
   connectors: [injected()],
   transports: {
-    [sepolia.id]: http(SEPOLIA_RPC, { fetchFn: anonFetch, batch: { batchSize: 100, wait: 50 }, timeout: 60_000 }),
+    [CHAIN.id]: http(DEPLOYMENT.publicRpc, { fetchFn: anonFetch, batch: { batchSize: 100, wait: 50 }, timeout: 60_000 }),
   },
   batch: { multicall: { wait: 50 } },
   ssr: true,

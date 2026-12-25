@@ -14,6 +14,7 @@ All notable changes to QuietOdds. Dates are in UTC.
 ### Changed
 
 - Relayer errors from other contracts' reverts show the error selector instead of "unknown".
+- **Chain-agnostic config.** Deployments are a `Record<chainId, Deployment>` (`deploymentFor`, `chainOf` in `@quietodds/lib`); the app reads `NEXT_PUBLIC_CHAIN_ID` and the relayer `CHAIN_ID` (both default to Sepolia). Forge scripts read every external address from `deployments/<network>.json` with `vm.parseJson` and write `*-<network>.json`; the CRE target configs are generated from the same files (`bun run sync-config`). Privacy Pools, Gloam and Anon-RPC switch off on a chain that doesn't list them.
 - On testnet the relayer caps fees at 0.10 USDC / 0.00005 WETH per call, so a Sepolia gas spike doesn't price users out.
 
 ### Fixed

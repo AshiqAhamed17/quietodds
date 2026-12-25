@@ -1,0 +1,17 @@
+{
+  "network": "sepolia",
+  "depositor": "0x418C46786290eA24890bA77270CB52b37e72783E",
+  "poolVault": "0x09b94d3127019298757A6ceeB7911922085f7C01",
+  "steps": [
+    {
+      "step": "private bet 0.2 USDC on market 42, side 0 (relayed)",
+      "tx": "0x903d764ddb633529ee42a4247cb738c654c0b4b7a35c4ecbb5b624acbd98634a",
+      "gasUsed": "5785259"
+    },
+    {
+      "step": "Privacy Pools deposit 2 USDC (public)",
+      "tx": "0x4ea1cf1490af517a116abaa4335baa1cf9fe13b6ac118207d8affadda76839cd",
+      "gasUsed": "962574"
+    }
+  ]
+}

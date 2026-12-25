@@ -9,6 +9,7 @@
     "e2e": "tsx e2e.ts",
     "swap-and-bet": "tsx swap-and-bet.ts",
     "batch-e2e": "tsx batch-e2e.ts",
+    "pp-e2e": "tsx pp-e2e.ts",
     "rebalance": "tsx rebalance.ts",
     "markets": "tsx markets.ts",
     "verify-report": "node verification-report.mjs"

@@ -36,6 +36,17 @@ The run used three test wallets (Priya, Rahul and Arjun), the live relayer, the 
 | Winnings claimed as a hidden note | [0x9f52…a52a](https://sepolia.etherscan.io/tx/0x9f52b342ac58886651dc0ef607c34c6194e8b9631d12d140414ba95a9deaa52a) |
 | CRE resolves a Chainlink price market (ETH > $2,300), cancels three ESPN markets that got no bets, and donates fees, in one report | [0x30ff…12c1](https://sepolia.etherscan.io/tx/0x30ff9752b0b87244a26f024cddddd481dde39a5f81e360b39b86a9b5e16212c1) |
 
+## Funding from Privacy Pools v2
+
+Run with `scripts/pp-e2e.ts`, `scripts/pp-spike/` and `scripts/pp-ui-smoke.ts` (all from USER2).
+
+| Step | Tx |
+|---|---|
+| Deposit 2 USDC into Privacy Pools (public) | [0xd958…f250](https://sepolia.etherscan.io/tx/0xd95808d942287e6544d1a07e17242c7904e34b24d412f44de629caa62309f250) |
+| Spike: a Privacy Pools `transact` with our own processor and `data`, paying out 1 USDC (1.26M gas) | [0xd392…417e](https://sepolia.etherscan.io/tx/0xd392dc3a408708a51b1a7335e441e0eb8ad1ba2b86e11967e544d4da0e71417e) |
+| From the deposit page in a browser: 0.95 USDC from Privacy Pools → 0.9 USDC private note + 0.05 relayer fee, through `PrivacyPoolsDepositor` (2.29M gas, proved in the browser in ~40 s) | [0x3324…6062](https://sepolia.etherscan.io/tx/0x3324a9dd83f637610c94b434212be5e31a0cb72ee0fceb86c1f7d4a74fb76062) |
+| Private bet of 0.2 USDC on market #42 from that balance (relayed) | [0x903d…634a](https://sepolia.etherscan.io/tx/0x903d764ddb633529ee42a4247cb738c654c0b4b7a35c4ecbb5b624acbd98634a) |
+
 ## Typical Sepolia gas
 
 | Action | Gas |
@@ -46,4 +57,5 @@ The run used three test wallets (Priya, Rahul and Arjun), the live relayer, the 
 | Redeem | 4.9M |
 | Withdraw | 5.0M |
 | Shielded swap | 1.4–1.9M |
+| Fund from Privacy Pools (`PrivacyPoolsDepositor.fund`) | 2.3M |
 | CRE report (resolve + batch + donate) | 1.46M |

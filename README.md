@@ -46,6 +46,7 @@ Real Sepolia runs with every transaction hash are in [`docs/sepolia-runs.md`](do
  ├─ keys from a wallet signature or passkey (never leave memory)
  ├─ scan + decrypt notes ───────── reads ──► Anon-RPC mixnet ──► Sepolia RPC
  ├─ Noir proof (bb.js UltraHonk, in browser)
+ ├─ Privacy Pools proof (0xbow SDK, Groth16, in browser) ── fund from Privacy Pools
  └─ wallet txs: deposit, swap through the hook
             │ proof
             ▼
@@ -53,7 +54,9 @@ Real Sepolia runs with every transaction hash are in [`docs/sepolia-runs.md`](do
             │
             ▼
  ┌──────────────────────── Sepolia ─────────────────────────────┐
- │ ShieldedPool ── Poseidon Merkle tree (depth 20), nullifiers   │
+ │ PrivacyPoolsDepositor ◄── PoolVault.transact (Privacy Pools)  │
+ │   └─ deposit(received − fee) ─┐                               │
+ │ ShieldedPool ◄────────────────┘ Poseidon tree (depth 20)      │
  │   ├─ SpendVerifier / RedeemVerifier (UltraHonk)               │
  │   ├─ Markets (2–4 sides, 1% fee) ◄── ResolverReceiver ◄── CRE │
  │   └─ BatchSwapper ── unlock → swap / donate ──┐               │
@@ -142,6 +145,29 @@ cd cre && cre workflow simulate resolver --target staging-settings \
 
 We run it with `simulate --broadcast` (real reports to Sepolia through the simulation forwarder), not on a deployed DON.
 
+## Funding from Privacy Pools
+
+Users who already hold USDC in [Privacy Pools v2](https://v2.privacypools.com) (by 0xbow) can move it into a private QuietOdds balance without touching a public address: **Deposit → From Privacy Pools**.
+
+```
+ Browser: sign once → Privacy Pools keys → find approved notes (0xbow SDK)
+   build the new QuietOdds note → data = abi.encode(precommitment, ciphertext, relayer, fee)
+   prove PoolVault.transact with processor = PrivacyPoolsDepositor, params.data = data
+            │ proof, data, noteData
+            ▼
+ Relayer POST /pp-fund: checks relayer + fee → simulate (runs PoolVault's verifier) → send
+            ▼
+ PrivacyPoolsDepositor.fund
+   ├─ PoolVault.transact(...)  → pays `received` USDC to the depositor
+   ├─ fee → relayer
+   └─ ShieldedPool.deposit(received − fee, precommitment, ciphertext) → new private note
+```
+
+- **One transaction, no user wallet in it.** The proof binds `data`, so nobody can change the new note, the relayer or the fee ([`contracts/src/PrivacyPoolsDepositor.sol`](contracts/src/PrivacyPoolsDepositor.sol)).
+- **Only approved deposits.** Privacy Pools spends need 0xbow's ASP approval. The tab shows approved and pending USDC separately.
+- **What's public:** that some approved Privacy Pools note paid in, and the amount. See the [threat model](docs/threat-model.md#funding-from-privacy-pools-0xbow) for the trade-offs, including that Privacy Pools reads don't go through Anon-RPC.
+- **How we checked it:** [`docs/privacy-pools-spike.md`](docs/privacy-pools-spike.md) (the live spike), forge tests against a mock vault with PoolVault's rules, relayer end-to-end tests, and the Sepolia runs in [`docs/sepolia-runs.md`](docs/sepolia-runs.md#funding-from-privacy-pools-v2). `npm run pp-e2e -w scripts` reruns it.
+
 ## Anon-RPC
 
 Every read the app makes goes through the EF's Anon-RPC:
@@ -159,6 +185,7 @@ What is **not** covered, honestly:
 - **Other direct requests:**
   - The optional Coinbase candle chart, labelled in the UI.
   - Our relayer. It sees the proof, not your IP's history.
+  - The "From Privacy Pools" tab: the 0xbow SDK takes an RPC URL, not a transport, so its reads and its ASP requests go direct.
   - The Uniswap API proxy, which is server-side.
 - **Fallback:** after 3 failed mixnet requests in a row, reads go direct while the worker reconnects (backoff from 15s to 120s). The chip says "Reconnecting · direct reads" while that happens.
 
@@ -228,7 +255,7 @@ Toolchain: Node 24, Foundry, Nargo 1.0.0-beta.25 with bb, Bun (for CRE) and Lean
 
 ## Roadmap
 
-- **Fund from Privacy Pools v2:** move private funds from Privacy Pools straight into a private QuietOdds balance.
+- **Fund from and cash out to Gloam,** a private stablecoin payments pool, alongside Privacy Pools.
 - **Hardening for real funds:** deposit caps, a pause that never blocks exits, a self-submit fallback when the relayer is down, and two-input join-splits.
 - **Trustless results:** CRE on the Chainlink DON, two data sources per market and a dispute window.
 - **Full redesign**, then an audit and a capped mainnet launch.

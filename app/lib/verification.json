@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-11-07T00:18:30.853Z",
-  "commit": "7968b7728a3b9e93ce6990bb0fffdb248089b831",
+  "generatedAt": "2026-12-25T03:00:20.781Z",
+  "commit": "30e0deb0011adc75ff2b88f3291d08f8ab135f9d",
   "tools": {
     "nargo": "1.0.0-beta.25",
     "forge": "1.7.1",
@@ -9,7 +9,7 @@
   },
   "lean": {
     "ok": true,
-    "seconds": 6.4,
+    "seconds": 7.7,
     "jobs": 9054,
     "sorries": 0,
     "customAxioms": 0,
@@ -273,7 +273,7 @@
   },
   "forge": {
     "ok": true,
-    "seconds": 5.2,
+    "seconds": 5.5,
     "suites": [
       {
         "name": "BatchSwapperTest",
@@ -655,6 +655,52 @@
         ]
       },
       {
+        "name": "PrivacyPoolsDepositorTest",
+        "file": "test/PrivacyPoolsDepositor.t.sol",
+        "tests": [
+          {
+            "name": "test_FundsPrivateBalanceAndPaysRelayer",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_RevertsForANoteInAnotherToken",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_RevertsForAnotherRelayer",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_RevertsOnReentry",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_RevertsSelfSubmitWithFee",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_RevertsWhenDataIsChanged",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_RevertsWhenFeeEatsEverything",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_SelfSubmitWithoutFee",
+            "pass": true,
+            "kind": "unit"
+          }
+        ]
+      },
+      {
         "name": "QuietOddsHookTest",
         "file": "test/QuietOddsHook.t.sol",
         "tests": [
@@ -955,9 +1001,9 @@
         ]
       }
     ],
-    "passed": 118,
+    "passed": 126,
     "failed": 0,
-    "total": 118
+    "total": 126
   },
   "cre": {
     "ok": true,

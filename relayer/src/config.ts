@@ -24,7 +24,7 @@ export interface FeePolicy {
   /** Gas a relayed call is priced at. Measured on Sepolia in task 3.5. */
   spendGas: bigint;
   redeemGas: bigint;
-  /** PoolVault.transact (Groth16 + its tree) plus our deposit. Estimate until the 1.5 Sepolia run. */
+  /** PoolVault.transact (Groth16 + its tree) plus our deposit: 2.29M on Sepolia (docs/sepolia-runs.md). */
   ppFundGas: bigint;
   /** Multiplier on the gas cost, in basis points (15000 = 1.5x). */
   marginBps: bigint;
@@ -41,7 +41,7 @@ export interface FeePolicy {
 export const defaultFees: FeePolicy = {
   spendGas: 5_000_000n,
   redeemGas: 4_000_000n,
-  ppFundGas: 6_000_000n,
+  ppFundGas: 2_500_000n,
   marginBps: 15_000n,
   minUsdc: 50_000n, // 0.05 USDC
   minWeth: 20_000_000_000_000n, // 0.00002 WETH

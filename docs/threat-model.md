@@ -50,6 +50,19 @@ What QuietOdds protects, who could attack it, and where the limits are. This cov
   - Change notes split balances.
 - **Not solved:** strong timing and amount correlation with few users. Privacy grows with the number of users.
 
+### Funding from Privacy Pools (0xbow)
+
+"Deposit → From Privacy Pools" withdraws a Privacy Pools v2 note straight into `PrivacyPoolsDepositor`, which shields it into a new QuietOdds note in the same transaction. Our relayer sends it.
+
+- **What stays hidden:** which Privacy Pools note paid in, the user's wallet, and who owns the new QuietOdds note. No wallet of the user's appears in the transaction.
+- **What is public:** that some approved Privacy Pools note paid in, the amount, and the new note's commitment and encrypted backup.
+- **Bound by the proof:** Privacy Pools binds `keccak256(abi.encode(params, noteData))` into the proof's context, and `params.data` holds the new note's precommitment, its backup, the relayer and the fee. A relayer can't swap in its own note, raise the fee or send it to another processor. `fund` also checks the relayer is the sender (or zero with no fee, for a self-submit).
+- **Trust in the ASP:** Privacy Pools only lets approved deposits spend. 0xbow's Association Set Provider can delay a deposit (it stays PENDING; we've seen this take weeks on Sepolia) or reject it. A rejected deposit can only leave Privacy Pools by ragequit, to the original depositing address. QuietOdds can't help with either; the tab shows PENDING funds separately.
+- **Linking by amount and timing:** the same advice as for deposits. A Privacy Pools deposit of 7.31 USDC followed by a 7.26 USDC fund is linkable by an observer. Round amounts and a gap help.
+- **Reads skip Anon-RPC:** the SDK takes an RPC URL, not a transport, so Privacy Pools reads (note discovery, Merkle data) go straight to the RPC node, and ASP data comes from 0xbow's server. The node and 0xbow see the user's IP read Privacy Pools state, not which note is theirs: the SDK fetches whole sets, not per-note data.
+- **Keys:** one wallet signature (0xbow's "Standardized Secret Derivation" message, separate from the QuietOdds key message) derives the Privacy Pools keys. They and the discovered notes live in the tab's memory only.
+- **Code we load:** the SDK runs in the browser and makes the Privacy Pools proof. Its proving keys come from IPFS and are checked against the sha256 digests in the pinned circuit manifest.
+
 ### Resolver (Chainlink CRE + data sources)
 
 - **Who can report:** `ResolverReceiver` only accepts reports from the configured forwarder and workflow owner.
@@ -98,6 +111,7 @@ What QuietOdds protects, who could attack it, and where the limits are. This cov
 | Stale or fake Merkle root | 64-root history; unknown root reverts (tested) |
 | Hook delta accounting errors | PoolManager enforces zero net deltas; fuzz over all 4 swap shapes checks the taken amount and balances |
 | Reentrancy via hook → pool deposit | The pool takes hook deposits through its normal `deposit` path; `nonReentrant` on spend, redeem, executeBatch and donateFees |
+| `PrivacyPoolsDepositor` keeps or redirects funds | No admin and no other entry point; it pays the fee to `relayer` and deposits `received − fee` in the same call, and holds nothing after (tested). A note in another token pays it nothing and reverts. Tampered `data` fails Privacy Pools' context check (tested against a mock vault with the same rules, and live on Sepolia) |
 | Pool insolvency | Invariant test: token balance ≥ unspent notes + pending batch inputs |
 
 ## Note loss

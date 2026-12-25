@@ -1,7 +1,7 @@
 {
-  "GloamBridge": "0xe6624fe8Bc767Faa545e78F84115Fd71EEb414a3",
+  "GloamBridge": "0x76e2847CecFDEEEc3f3566C5ce2e6363e7D6666c",
   "GloamVault": "0x465EbfcdE1e384C7B1e8388E1aFEA95438c7A0ef",
-  "deployBlock": 12409444,
+  "GloamVaultDeployBlock": 11992914,
   "PayMemoBoard": "0x8699D015087dE6D25d55d5ceB63b34b9d773f135",
-  "GloamVaultDeployBlock": 11992914
+  "deployBlock": 12410290
 }

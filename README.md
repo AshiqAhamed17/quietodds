@@ -82,23 +82,24 @@ Notes are encrypted to your viewing key and posted on chain as ciphertext. Loggi
 
 ---
 
-## Deployed contracts (Sepolia, all verified on Etherscan)
+## Deployed contracts (Sepolia v3, all verified on Etherscan)
 
 | Contract | Address |
 |---|---|
-| ShieldedPool | [`0xAC064dfd9713688dBDD90443C80c5161cdA20d95`](https://sepolia.etherscan.io/address/0xAC064dfd9713688dBDD90443C80c5161cdA20d95) |
-| Markets | [`0x42A29a66812aBDdCE241521E2E510885F3d38229`](https://sepolia.etherscan.io/address/0x42A29a66812aBDdCE241521E2E510885F3d38229) |
-| QuietOddsHook | [`0x44Bca011EC6939c5621aa90Da0351835875200Cc`](https://sepolia.etherscan.io/address/0x44Bca011EC6939c5621aa90Da0351835875200Cc) |
-| BatchSwapper | [`0x027Fc4CE56eCBcC1dFabc1BD0a66EdEa2123d3bc`](https://sepolia.etherscan.io/address/0x027Fc4CE56eCBcC1dFabc1BD0a66EdEa2123d3bc) |
-| ResolverReceiver | [`0x5d83961b7F18EB5AeB61eFef67A84591A3d52BAC`](https://sepolia.etherscan.io/address/0x5d83961b7F18EB5AeB61eFef67A84591A3d52BAC) |
+| ShieldedPool | [`0x23cC78ed302927eb865d2958A3adA1541BfdD59C`](https://sepolia.etherscan.io/address/0x23cC78ed302927eb865d2958A3adA1541BfdD59C) |
+| Markets | [`0xFB41Dc07eE6E77443fe72D6caA2A29E286e5aeA3`](https://sepolia.etherscan.io/address/0xFB41Dc07eE6E77443fe72D6caA2A29E286e5aeA3) |
+| QuietOddsHook | [`0xDE2cc77baEcB5F7327F73Aa413BC2af9908Fc0CC`](https://sepolia.etherscan.io/address/0xDE2cc77baEcB5F7327F73Aa413BC2af9908Fc0CC) |
+| BatchSwapper | [`0x683C7119eC95784de57A15A872F72407CD338227`](https://sepolia.etherscan.io/address/0x683C7119eC95784de57A15A872F72407CD338227) |
+| ResolverReceiver | [`0xf56cB22e33B4D8A347cc506C784D6817Da369269`](https://sepolia.etherscan.io/address/0xf56cB22e33B4D8A347cc506C784D6817Da369269) |
 | SpendVerifier | [`0xae49c6b47AB8Aa5d82b0b5315cEfC2DC4A758382`](https://sepolia.etherscan.io/address/0xae49c6b47AB8Aa5d82b0b5315cEfC2DC4A758382) |
 | RedeemVerifier | [`0x95Fdb53CE9EFf556BDE64289F1F3CbBcD842aCC0`](https://sepolia.etherscan.io/address/0x95Fdb53CE9EFf556BDE64289F1F3CbBcD842aCC0) |
-| PrivacyPoolsDepositor | [`0x418C46786290eA24890bA77270CB52b37e72783E`](https://sepolia.etherscan.io/address/0x418C46786290eA24890bA77270CB52b37e72783E) |
-| GloamBridge | [`0xe6624fe8Bc767Faa545e78F84115Fd71EEb414a3`](https://sepolia.etherscan.io/address/0xe6624fe8Bc767Faa545e78F84115Fd71EEb414a3) |
+| PrivacyPoolsDepositor | [`0xa8ea8232754DaCaf3B7C55EECb2F5E111551d02f`](https://sepolia.etherscan.io/address/0xa8ea8232754DaCaf3B7C55EECb2F5E111551d02f) |
+| GloamBridge | [`0x76e2847CecFDEEEc3f3566C5ce2e6363e7D6666c`](https://sepolia.etherscan.io/address/0x76e2847CecFDEEEc3f3566C5ce2e6363e7D6666c) |
 | Relayer EOA | [`0x7deff3a32db3f55d8d571e4f19a57d87ed07c02f`](https://sepolia.etherscan.io/address/0x7deff3a32db3f55d8d571e4f19a57d87ed07c02f) |
 
-- **v4 pool:** ETH/USDC with a dynamic fee and tick spacing 60. Pool id `0xaa8937888c0c0d5ea3e997b19c6c9104502f0c51aa25412a062c8234d31bba1b`, full-range position NFT 41433.
-- **Full address list:** [`deployments/`](deployments/), which also includes the Uniswap, Chainlink, CRE and Anon-RPC addresses we use.
+- **v4 pool:** ETH/USDC with a dynamic fee and tick spacing 60. Pool id `0xf49589f2d4733ad4e3c366861431079acbe99f2dc73b138932b9779fbb0a7350`, full-range position NFT 43611.
+- **Guard rails (v3, Dec 25 2026):** the owner can pause new deposits and cap them per deposit and in total per asset (on Sepolia: 1,000 USDC / 0.5 WETH per deposit, 50,000 USDC / 20 WETH in total). Withdrawals, bets and claims never check either. Changing the resolver (Markets) or the CRE forwarder and workflow owner (ResolverReceiver) is announced on chain and takes effect after 2 days.
+- **Full address list:** [`deployments/`](deployments/), which also includes the Uniswap, Chainlink, CRE and Anon-RPC addresses we use. Earlier deployments are in `deployments/v1/` and `deployments/v2/`.
 
 ---
 
@@ -289,7 +290,7 @@ Toolchain: Node 24, Foundry, Nargo 1.0.0-beta.25 with bb, Bun (for CRE) and Lean
 
 ## Roadmap
 
-- **Hardening for real funds:** deposit caps, a pause that never blocks exits, a self-submit fallback when the relayer is down, and two-input join-splits.
+- **Hardening for real funds:** a self-submit fallback when the relayer is down and two-input join-splits (deposit caps, a pause that never blocks exits and a resolver timelock are live in v3).
 - **Trustless results:** CRE on the Chainlink DON, two data sources per market and a dispute window.
 - **Full redesign**, then an audit and a capped mainnet launch.
 - **Later:** Lean proofs on the real Noir code (Lampe) and a native version on Aztec.

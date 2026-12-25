@@ -52,5 +52,11 @@
     "GloamVaultDeployBlock": 11992914,
     "PayMemoBoard": "0x8699D015087dE6D25d55d5ceB63b34b9d773f135"
   },
+  "libraries": {
+    "_note": "Linked into ShieldedPool and the verifiers; pass with forge --libraries instead of redeploying (~25M gas each on Sepolia).",
+    "PoseidonT3": "0x43Da74C1d857F1E3d61DFF1DF105B9cD8E1fD239",
+    "PoseidonT5": "0x73154a4abCcf4b187Cb77E13087574161E9AD844",
+    "PoseidonT6": "0x0EdDCEBcafA9023A770101368b94fa82C81490D3"
+  },
   "quietodds": "quietodds-sepolia.json, hook-sepolia.json, privacy-pools-sepolia.json, gloam-sepolia.json, board-sepolia.json"
 }

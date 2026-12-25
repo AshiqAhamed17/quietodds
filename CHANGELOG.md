@@ -14,6 +14,7 @@ All notable changes to QuietOdds. Dates are in UTC.
 ### Changed
 
 - Relayer errors from other contracts' reverts show the error selector instead of "unknown".
+- **Guard rails (v3 redeploy on Sepolia).** `ShieldedPool` now has an owner who can pause new deposits (`setDepositsPaused`) and cap them per deposit and in total per asset (`setLimits`); spends and redeems never check either, so exits can't be paused. Changing the resolver (`Markets.proposeResolver` / `acceptResolver`) or the CRE forwarder and workflow owner (`ResolverReceiver.proposeConfig` / `applyConfig`) now waits 2 days. Unit tests plus a fuzzed invariant that exits never fail and deposits always follow the limits. The deposit form shows the pause and the limits. New addresses in the README; v2 files in `deployments/v2/`.
 - **Chain-agnostic config.** Deployments are a `Record<chainId, Deployment>` (`deploymentFor`, `chainOf` in `@quietodds/lib`); the app reads `NEXT_PUBLIC_CHAIN_ID` and the relayer `CHAIN_ID` (both default to Sepolia). Forge scripts read every external address from `deployments/<network>.json` with `vm.parseJson` and write `*-<network>.json`; the CRE target configs are generated from the same files (`bun run sync-config`). Privacy Pools, Gloam and Anon-RPC switch off on a chain that doesn't list them.
 - On testnet the relayer caps fees at 0.10 USDC / 0.00005 WETH per call, so a Sepolia gas spike doesn't price users out.
 

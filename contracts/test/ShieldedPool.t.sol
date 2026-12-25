@@ -47,6 +47,7 @@ contract ShieldedPoolTest is Test {
         weth = new TestToken("WETH", 18);
         markets = new Markets(address(this));
         pool = new ShieldedPool(
+            address(this),
             IVerifier(address(new SpendVerifier())),
             IVerifier(address(new RedeemVerifier())),
             markets,
@@ -144,6 +145,75 @@ contract ShieldedPoolTest is Test {
         vm.expectRevert(ShieldedPool.BadAmount.selector);
         pool.deposit(1, 0, 1, "");
         vm.stopPrank();
+    }
+
+    // --- guard rails ---------------------------------------------------------
+
+    function test_pauseStopsDepositsOnly() public {
+        pool.setDepositsPaused(true);
+        vm.startPrank(priya);
+        usdc.approve(address(pool), 100e6);
+        vm.expectRevert(ShieldedPool.DepositsArePaused.selector);
+        pool.deposit(1, 1e6, 1, "");
+        vm.stopPrank();
+        pool.setDepositsPaused(false);
+        _deposit(priya, ".priyaDepositPrecommitment");
+    }
+
+    function test_maxDepositAndTvlCap() public {
+        pool.setLimits(1, 60e6, 150e6);
+        vm.startPrank(priya);
+        usdc.approve(address(pool), 100e6);
+        vm.expectRevert(ShieldedPool.AboveMaxDeposit.selector);
+        pool.deposit(1, 60e6 + 1, 1, "");
+        pool.deposit(1, 60e6, 1, "");
+        vm.stopPrank();
+        vm.startPrank(arjun);
+        usdc.approve(address(pool), 100e6);
+        pool.deposit(1, 60e6, 2, "");
+        // 120 in, cap 150: 30 more fits, 30 + 1 doesn't.
+        vm.expectRevert(ShieldedPool.AboveTvlCap.selector);
+        pool.deposit(1, 30e6 + 1, 3, "");
+        pool.deposit(1, 30e6, 3, "");
+        vm.stopPrank();
+        // Limits are per asset: WETH is still uncapped.
+        weth.mint(arjun, 1000 ether);
+        vm.startPrank(arjun);
+        weth.approve(address(pool), 1000 ether);
+        pool.deposit(2, 1000 ether, 4, "");
+        vm.stopPrank();
+    }
+
+    function test_zeroLiftsLimits() public {
+        pool.setLimits(1, 1, 1);
+        pool.setLimits(1, 0, 0);
+        _deposit(priya, ".priyaDepositPrecommitment");
+    }
+
+    function test_onlyOwnerSetsGuardRails() public {
+        vm.startPrank(priya);
+        vm.expectRevert();
+        pool.setDepositsPaused(true);
+        vm.expectRevert();
+        pool.setLimits(1, 1, 1);
+        vm.stopPrank();
+        vm.expectRevert(ShieldedPool.UnknownAsset.selector);
+        pool.setLimits(9, 1, 1);
+    }
+
+    /// The point of the guard rails: whatever the owner sets, money already in
+    /// gets out. Bets, claims and withdrawals all run while paused and capped
+    /// below what the pool holds.
+    function test_exitsNeverPaused() public {
+        _bothBet();
+        pool.setDepositsPaused(true);
+        pool.setLimits(1, 1, 1);
+        vm.warp(closeTime);
+        vm.prank(resolver);
+        markets.resolve(1, 0);
+        _redeem("redeem_priya_win");
+        _spend("withdraw_priya");
+        assertEq(usdc.balanceOf(recipient), 48e6);
     }
 
     // --- spend: bet ----------------------------------------------------------

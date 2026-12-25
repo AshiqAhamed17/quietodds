@@ -29,6 +29,7 @@ contract PrivacyPoolsDepositorTest is Test {
         weth = new TestToken("WETH", 18);
         // Deposits never touch the verifiers, markets or batches.
         pool = new ShieldedPool(
+            address(this),
             IVerifier(address(0)),
             IVerifier(address(0)),
             Markets(address(0)),

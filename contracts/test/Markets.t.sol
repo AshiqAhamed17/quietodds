@@ -111,6 +111,51 @@ contract MarketsTest is Test {
         assertEq(markets.feesAccrued(), 0);
     }
 
+    function test_resolverChangeIsTimelocked() public {
+        address next = makeAddr("next");
+        vm.expectRevert(Markets.ResolverAlreadySet.selector);
+        markets.setResolver(next);
+
+        uint256 id = _sports();
+        vm.prank(pool);
+        markets.addBet(id, 0, 1e6);
+        markets.proposeResolver(next);
+        assertEq(markets.pendingResolver(), next);
+        assertEq(markets.pendingResolverAt(), block.timestamp + 2 days);
+
+        // Meanwhile the old resolver still settles markets.
+        vm.warp(closeTime);
+        vm.prank(resolver);
+        markets.resolve(id, 0);
+
+        vm.warp(block.timestamp - 1 hours + 2 days - 1);
+        vm.expectRevert(Markets.ResolverDelayNotOver.selector);
+        markets.acceptResolver();
+        vm.warp(block.timestamp + 1);
+        vm.prank(makeAddr("anyone"));
+        markets.acceptResolver();
+        assertEq(markets.resolver(), next);
+        assertEq(markets.pendingResolverAt(), 0);
+    }
+
+    function test_resolverChangeCanBeCancelled() public {
+        markets.proposeResolver(makeAddr("evil"));
+        markets.cancelResolverChange();
+        vm.warp(block.timestamp + 3 days);
+        vm.expectRevert(Markets.NoPendingResolver.selector);
+        markets.acceptResolver();
+        assertEq(markets.resolver(), resolver);
+    }
+
+    function test_onlyOwnerChangesResolver() public {
+        vm.startPrank(makeAddr("rando"));
+        vm.expectRevert();
+        markets.proposeResolver(address(1));
+        vm.expectRevert();
+        markets.cancelResolverChange();
+        vm.stopPrank();
+    }
+
     function test_onlyResolverResolves() public {
         uint256 id = _sports();
         vm.warp(closeTime);

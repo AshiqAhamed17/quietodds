@@ -25,6 +25,7 @@ contract DeployLocal is Script {
         TestToken weth = new TestToken("WETH", 18);
         Markets markets = new Markets(deployer);
         ShieldedPool pool = new ShieldedPool(
+            deployer,
             IVerifier(address(new SpendVerifier())),
             IVerifier(address(new RedeemVerifier())),
             markets,

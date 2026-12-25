@@ -40,7 +40,8 @@ contract ResolverReceiverTest is Test {
     function setUp() public {
         vm.warp(1_800_000_000);
         markets = new Markets(address(this));
-        receiver = new ResolverReceiver(address(this), markets, BatchSwapper(payable(address(mockBatches))), forwarder);
+        receiver =
+            new ResolverReceiver(address(this), markets, BatchSwapper(payable(address(mockBatches))), forwarder, address(0));
         markets.setPool(pool);
         markets.setResolver(address(receiver));
         closeTime = uint64(block.timestamp + 1 hours);
@@ -80,7 +81,7 @@ contract ResolverReceiverTest is Test {
     }
 
     function test_rejectsForeignWorkflow() public {
-        receiver.setExpectedWorkflowOwner(workflowOwner);
+        _changeConfig(forwarder, workflowOwner);
         address stranger = makeAddr("stranger");
         vm.warp(closeTime);
         vm.prank(forwarder);
@@ -128,13 +129,50 @@ contract ResolverReceiverTest is Test {
         assertEq(uint8(markets.getMarket(1).status), uint8(Markets.Status.Open));
     }
 
+    function _changeConfig(address forwarder_, address workflowOwner_) internal {
+        receiver.proposeConfig(forwarder_, workflowOwner_);
+        vm.warp(block.timestamp + receiver.CONFIG_DELAY());
+        receiver.applyConfig();
+    }
+
     function test_onlyOwnerConfigures() public {
         vm.startPrank(makeAddr("rando"));
         vm.expectRevert();
-        receiver.setForwarder(address(1));
+        receiver.proposeConfig(address(1), address(1));
         vm.expectRevert();
-        receiver.setExpectedWorkflowOwner(address(1));
+        receiver.cancelConfigChange();
         vm.stopPrank();
+    }
+
+    function test_configChangeWaitsForDelay() public {
+        address newForwarder = makeAddr("newForwarder");
+        receiver.proposeConfig(newForwarder, workflowOwner);
+        (address f, address w, uint64 readyAt) = receiver.pendingConfig();
+        assertEq(f, newForwarder);
+        assertEq(w, workflowOwner);
+        assertEq(readyAt, block.timestamp + 2 days);
+
+        vm.warp(block.timestamp + 2 days - 1);
+        vm.expectRevert(ResolverReceiver.ConfigDelayNotOver.selector);
+        receiver.applyConfig();
+        assertEq(receiver.forwarder(), forwarder); // the old forwarder still works meanwhile
+
+        vm.warp(block.timestamp + 1);
+        vm.prank(makeAddr("anyone")); // applying is permissionless once due
+        receiver.applyConfig();
+        assertEq(receiver.forwarder(), newForwarder);
+        assertEq(receiver.expectedWorkflowOwner(), workflowOwner);
+        vm.expectRevert(ResolverReceiver.NoPendingConfig.selector);
+        receiver.applyConfig();
+    }
+
+    function test_configChangeCanBeCancelled() public {
+        receiver.proposeConfig(makeAddr("evil"), address(0));
+        receiver.cancelConfigChange();
+        vm.warp(block.timestamp + 3 days);
+        vm.expectRevert(ResolverReceiver.NoPendingConfig.selector);
+        receiver.applyConfig();
+        assertEq(receiver.forwarder(), forwarder);
     }
 
     function test_supportsInterface() public view {

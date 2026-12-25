@@ -51,6 +51,7 @@ contract QuietOddsHookTest is Deployers {
             Currency usdc_ = i == 0 ? currency0 : currency1;
             Currency other_ = i == 0 ? currency1 : currency0;
             ShieldedPool pool = new ShieldedPool(
+                address(this),
                 IVerifier(address(0)),
                 IVerifier(address(0)),
                 markets,

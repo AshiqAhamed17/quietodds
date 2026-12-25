@@ -5,6 +5,11 @@ export const shieldedPoolAbi = [
     "type": "constructor",
     "inputs": [
       {
+        "name": "owner_",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
         "name": "spendVerifier_",
         "type": "address",
         "internalType": "contract IVerifier"
@@ -248,6 +253,19 @@ export const shieldedPoolAbi = [
   },
   {
     "type": "function",
+    "name": "depositsPaused",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "getLastRoot",
     "inputs": [],
     "outputs": [
@@ -274,6 +292,30 @@ export const shieldedPoolAbi = [
         "name": "",
         "type": "bool",
         "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "limits",
+    "inputs": [
+      {
+        "name": "assetId",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "outputs": [
+      {
+        "name": "maxDeposit",
+        "type": "uint128",
+        "internalType": "uint128"
+      },
+      {
+        "name": "tvlCap",
+        "type": "uint128",
+        "internalType": "uint128"
       }
     ],
     "stateMutability": "view"
@@ -319,6 +361,19 @@ export const shieldedPoolAbi = [
         "name": "",
         "type": "bool",
         "internalType": "bool"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "owner",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "view"
@@ -429,6 +484,13 @@ export const shieldedPoolAbi = [
   },
   {
     "type": "function",
+    "name": "renounceOwnership",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "roots",
     "inputs": [
       {
@@ -445,6 +507,42 @@ export const shieldedPoolAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "setDepositsPaused",
+    "inputs": [
+      {
+        "name": "paused",
+        "type": "bool",
+        "internalType": "bool"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "setLimits",
+    "inputs": [
+      {
+        "name": "asset",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "maxDeposit",
+        "type": "uint128",
+        "internalType": "uint128"
+      },
+      {
+        "name": "tvlCap",
+        "type": "uint128",
+        "internalType": "uint128"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -551,6 +649,19 @@ export const shieldedPoolAbi = [
   },
   {
     "type": "function",
+    "name": "transferOwnership",
+    "inputs": [
+      {
+        "name": "newOwner",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "zeros",
     "inputs": [
       {
@@ -601,6 +712,19 @@ export const shieldedPoolAbi = [
   },
   {
     "type": "event",
+    "name": "DepositsPaused",
+    "inputs": [
+      {
+        "name": "paused",
+        "type": "bool",
+        "indexed": false,
+        "internalType": "bool"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "LeafInserted",
     "inputs": [
       {
@@ -620,6 +744,50 @@ export const shieldedPoolAbi = [
         "type": "bytes",
         "indexed": false,
         "internalType": "bytes"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "LimitsSet",
+    "inputs": [
+      {
+        "name": "asset",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "maxDeposit",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      },
+      {
+        "name": "tvlCap",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "OwnershipTransferred",
+    "inputs": [
+      {
+        "name": "previousOwner",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
+      },
+      {
+        "name": "newOwner",
+        "type": "address",
+        "indexed": true,
+        "internalType": "address"
       }
     ],
     "anonymous": false
@@ -707,6 +875,16 @@ export const shieldedPoolAbi = [
   },
   {
     "type": "error",
+    "name": "AboveMaxDeposit",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "AboveTvlCap",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "BadAmount",
     "inputs": []
   },
@@ -718,6 +896,11 @@ export const shieldedPoolAbi = [
   {
     "type": "error",
     "name": "BetsAreUsdcOnly",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "DepositsArePaused",
     "inputs": []
   },
   {
@@ -739,6 +922,28 @@ export const shieldedPoolAbi = [
     "type": "error",
     "name": "NullifierSpent",
     "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "OwnableInvalidOwner",
+    "inputs": [
+      {
+        "name": "owner",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
+    "name": "OwnableUnauthorizedAccount",
+    "inputs": [
+      {
+        "name": "account",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
   },
   {
     "type": "error",
@@ -854,6 +1059,26 @@ export const marketsAbi = [
   },
   {
     "type": "function",
+    "name": "RESOLVER_DELAY",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "acceptResolver",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "addBet",
     "inputs": [
       {
@@ -885,6 +1110,13 @@ export const marketsAbi = [
         "internalType": "uint256"
       }
     ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "cancelResolverChange",
+    "inputs": [],
     "outputs": [],
     "stateMutability": "nonpayable"
   },
@@ -1115,6 +1347,32 @@ export const marketsAbi = [
   },
   {
     "type": "function",
+    "name": "pendingResolver",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "pendingResolverAt",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "pool",
     "inputs": [],
     "outputs": [
@@ -1125,6 +1383,19 @@ export const marketsAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "proposeResolver",
+    "inputs": [
+      {
+        "name": "resolver_",
+        "type": "address",
+        "internalType": "address"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -1409,6 +1680,38 @@ export const marketsAbi = [
   },
   {
     "type": "event",
+    "name": "ResolverChangeCancelled",
+    "inputs": [
+      {
+        "name": "resolver",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ResolverProposed",
+    "inputs": [
+      {
+        "name": "resolver",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      },
+      {
+        "name": "readyAt",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "ResolverSet",
     "inputs": [
       {
@@ -1453,6 +1756,11 @@ export const marketsAbi = [
   {
     "type": "error",
     "name": "MarketStillOpen",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NoPendingResolver",
     "inputs": []
   },
   {
@@ -1504,6 +1812,16 @@ export const marketsAbi = [
   },
   {
     "type": "error",
+    "name": "ResolverAlreadySet",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "ResolverDelayNotOver",
+    "inputs": []
+  },
+  {
+    "type": "error",
     "name": "SideOutOfRange",
     "inputs": []
   },
@@ -1542,9 +1860,27 @@ export const resolverReceiverAbi = [
         "name": "forwarder_",
         "type": "address",
         "internalType": "address"
+      },
+      {
+        "name": "workflowOwner_",
+        "type": "address",
+        "internalType": "address"
       }
     ],
     "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "CONFIG_DELAY",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "uint256",
+        "internalType": "uint256"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
@@ -1600,6 +1936,13 @@ export const resolverReceiverAbi = [
   },
   {
     "type": "function",
+    "name": "applyConfig",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
     "name": "batches",
     "inputs": [],
     "outputs": [
@@ -1610,6 +1953,13 @@ export const resolverReceiverAbi = [
       }
     ],
     "stateMutability": "view"
+  },
+  {
+    "type": "function",
+    "name": "cancelConfigChange",
+    "inputs": [],
+    "outputs": [],
+    "stateMutability": "nonpayable"
   },
   {
     "type": "function",
@@ -1683,15 +2033,36 @@ export const resolverReceiverAbi = [
   },
   {
     "type": "function",
-    "name": "renounceOwnership",
+    "name": "pendingConfig",
     "inputs": [],
-    "outputs": [],
-    "stateMutability": "nonpayable"
+    "outputs": [
+      {
+        "name": "forwarder",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "workflowOwner",
+        "type": "address",
+        "internalType": "address"
+      },
+      {
+        "name": "readyAt",
+        "type": "uint64",
+        "internalType": "uint64"
+      }
+    ],
+    "stateMutability": "view"
   },
   {
     "type": "function",
-    "name": "setExpectedWorkflowOwner",
+    "name": "proposeConfig",
     "inputs": [
+      {
+        "name": "forwarder_",
+        "type": "address",
+        "internalType": "address"
+      },
       {
         "name": "workflowOwner",
         "type": "address",
@@ -1703,14 +2074,8 @@ export const resolverReceiverAbi = [
   },
   {
     "type": "function",
-    "name": "setForwarder",
-    "inputs": [
-      {
-        "name": "forwarder_",
-        "type": "address",
-        "internalType": "address"
-      }
-    ],
+    "name": "renounceOwnership",
+    "inputs": [],
     "outputs": [],
     "stateMutability": "nonpayable"
   },
@@ -1798,6 +2163,37 @@ export const resolverReceiverAbi = [
   },
   {
     "type": "event",
+    "name": "ConfigChangeCancelled",
+    "inputs": [],
+    "anonymous": false
+  },
+  {
+    "type": "event",
+    "name": "ConfigProposed",
+    "inputs": [
+      {
+        "name": "forwarder",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      },
+      {
+        "name": "workflowOwner",
+        "type": "address",
+        "indexed": false,
+        "internalType": "address"
+      },
+      {
+        "name": "readyAt",
+        "type": "uint256",
+        "indexed": false,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "ForwarderSet",
     "inputs": [
       {
@@ -1840,6 +2236,16 @@ export const resolverReceiverAbi = [
       }
     ],
     "anonymous": false
+  },
+  {
+    "type": "error",
+    "name": "ConfigDelayNotOver",
+    "inputs": []
+  },
+  {
+    "type": "error",
+    "name": "NoPendingConfig",
+    "inputs": []
   },
   {
     "type": "error",

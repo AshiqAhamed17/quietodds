@@ -10,7 +10,9 @@ import {AggregatorV3Interface} from "@chainlink/contracts/src/v0.8/shared/interf
 ///         backed by zero-knowledge spends.
 /// @dev    Resolution comes from the CRE ResolverReceiver, or permissionlessly
 ///         from a Chainlink price feed for PRICE markets. A market whose
-///         winning side has no stake becomes a refund.
+///         winning side has no stake becomes a refund. Changing the resolver
+///         takes RESOLVER_DELAY, so bettors see a new one coming and can wait
+///         for open markets to settle under the old one.
 contract Markets is Ownable {
     enum Status {
         None,
@@ -44,9 +46,13 @@ contract Markets is Ownable {
     uint256 public constant MAX_FEED_STALENESS = 2 hours;
     /// After this long past close with no result, the owner may cancel (refund).
     uint256 public constant RESOLUTION_GRACE = 1 days;
+    /// A resolver change is public this long before it takes effect.
+    uint256 public constant RESOLVER_DELAY = 2 days;
 
     address public pool;
     address public resolver;
+    address public pendingResolver;
+    uint64 public pendingResolverAt; // when pendingResolver may take over; 0 = nothing pending
     uint256 public marketCount;
     uint256 public feesAccrued;
 
@@ -59,6 +65,8 @@ contract Markets is Ownable {
     event MarketCancelled(uint256 indexed marketId);
     event PoolSet(address pool);
     event ResolverSet(address resolver);
+    event ResolverProposed(address resolver, uint256 readyAt);
+    event ResolverChangeCancelled(address resolver);
 
     error NotPool();
     error NotResolver();
@@ -75,6 +83,9 @@ contract Markets is Ownable {
     error StalePrice();
     error NotFinal();
     error GraceNotOver();
+    error ResolverAlreadySet();
+    error NoPendingResolver();
+    error ResolverDelayNotOver();
 
     modifier onlyPool() {
         if (msg.sender != pool) revert NotPool();
@@ -97,9 +108,37 @@ contract Markets is Ownable {
         emit PoolSet(pool_);
     }
 
+    /// @notice First wiring only (at deploy). Later changes are timelocked.
     function setResolver(address resolver_) external onlyOwner {
+        if (resolver != address(0)) revert ResolverAlreadySet();
         resolver = resolver_;
         emit ResolverSet(resolver_);
+    }
+
+    /// @notice Starts a resolver change; it can take effect after RESOLVER_DELAY.
+    ///         A new proposal replaces the pending one and restarts the clock.
+    function proposeResolver(address resolver_) external onlyOwner {
+        uint256 readyAt = block.timestamp + RESOLVER_DELAY;
+        pendingResolver = resolver_;
+        pendingResolverAt = uint64(readyAt);
+        emit ResolverProposed(resolver_, readyAt);
+    }
+
+    function cancelResolverChange() external onlyOwner {
+        if (pendingResolverAt == 0) revert NoPendingResolver();
+        emit ResolverChangeCancelled(pendingResolver);
+        delete pendingResolver;
+        delete pendingResolverAt;
+    }
+
+    /// @notice Applies the pending change once its delay is over. Anyone may call it.
+    function acceptResolver() external {
+        if (pendingResolverAt == 0) revert NoPendingResolver();
+        if (block.timestamp < pendingResolverAt) revert ResolverDelayNotOver();
+        resolver = pendingResolver;
+        delete pendingResolver;
+        delete pendingResolverAt;
+        emit ResolverSet(resolver);
     }
 
     function createMarket(

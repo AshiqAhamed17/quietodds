@@ -25,6 +25,7 @@ contract GloamBridgeTest is Test {
     function setUp() public {
         usdc = new TestToken("USDC", 6);
         pool = new ShieldedPool(
+            address(this),
             IVerifier(address(0)),
             IVerifier(address(0)),
             Markets(address(0)),

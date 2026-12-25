@@ -1,0 +1,45 @@
+{
+  "network": "sepolia",
+  "pool": "0x23cC78ed302927eb865d2958A3adA1541BfdD59C",
+  "markets": "0xFB41Dc07eE6E77443fe72D6caA2A29E286e5aeA3",
+  "relayer": "http://localhost:8787",
+  "steps": [
+    {
+      "step": "createMarket",
+      "tx": "0xe6477d810a86e4b9a364b45a7750d5c1da352cb0363930822044a90139ae4227",
+      "gasUsed": "814489"
+    },
+    {
+      "step": "priya: approve",
+      "tx": "0x18d1d479975868e245ffdde1080314a0f93acd5d79db06bf7e25071abc446a30",
+      "gasUsed": "137757"
+    },
+    {
+      "step": "priya: deposit 10 USDC",
+      "tx": "0xd4ef5ab6662aa1b1d063c184d76e002d804a5bff8e83a44383769914a9951101",
+      "gasUsed": "3229486"
+    },
+    {
+      "step": "rahul: approve",
+      "tx": "0x3c88fad7d222b5ae2e34dcbc2889c870f7cb1e043890bdd05c206061a92afc6c",
+      "gasUsed": "137757"
+    },
+    {
+      "step": "rahul: deposit 10 USDC",
+      "tx": "0xbb3a7f2c38ccfd090a75abeebaaec2d691445c95e39a7873141f57d39050a23c",
+      "gasUsed": "1163083"
+    },
+    {
+      "step": "priya: private bet 4 USDC on side 0 (relayed)",
+      "tx": "0xebf3650f8f7e0f083b9d7ffc74d3c972888d4c65628baf3c01ee94888a0effb3",
+      "gasUsed": "6012302"
+    },
+    {
+      "step": "rahul: private bet 6 USDC on side 2 (relayed)",
+      "tx": "0x7a5c59ca12d902365131e2d4858e34c3e40fb51507075027a831fa6bdab192cf",
+      "gasUsed": "5914288"
+    }
+  ],
+  "marketId": "13",
+  "closeTime": "1798210524"
+}

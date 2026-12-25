@@ -63,6 +63,7 @@ contract BatchSwapperTest is Deployers {
         // The verifiers need solc >=0.8.27 and PoolManager pins 0.8.26, so they
         // come from their own build artifacts.
         pool = new ShieldedPool(
+            address(this),
             IVerifier(deployCode("SpendVerifier.sol:SpendVerifier")),
             IVerifier(deployCode("RedeemVerifier.sol:RedeemVerifier")),
             markets,

@@ -3,6 +3,7 @@ pragma solidity ^0.8.26;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
 import {ReentrancyGuard} from "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import {PoseidonT5} from "poseidon-solidity/PoseidonT5.sol";
 import {PoseidonT6} from "poseidon-solidity/PoseidonT6.sol";
@@ -23,7 +24,12 @@ import {BatchSwapper} from "./BatchSwapper.sol";
 ///         The contract builds every leaf whose amount is public itself, so a
 ///         client can never mint value; leaves with hidden amounts (change,
 ///         payouts) are proven well-formed by the circuits.
-contract ShieldedPool is PoseidonMerkleTree, ReentrancyGuard {
+///
+///         Guard rails for a capped launch: the owner can pause new deposits
+///         and cap them per deposit and in total, per asset. Nothing the owner
+///         can do touches money already in: spends (withdrawals, bets, batch
+///         joins) and redeems never check the pause or the caps.
+contract ShieldedPool is PoseidonMerkleTree, Ownable, ReentrancyGuard {
     using SafeERC20 for IERC20;
 
     uint256 public constant TAG_BALANCE = 1;
@@ -73,13 +79,24 @@ contract ShieldedPool is PoseidonMerkleTree, ReentrancyGuard {
     Markets public immutable markets;
     BatchSwapper public immutable batches;
 
+    /// Per-asset deposit limits, in the asset's base units. 0 means no limit.
+    struct Limits {
+        uint128 maxDeposit; // largest single deposit
+        uint128 tvlCap; // most the pool may hold of this asset after a deposit
+    }
+
     mapping(uint256 assetId => IERC20) public assets;
     mapping(uint256 nullifierHash => bool) public nullified;
+    mapping(uint256 assetId => Limits) public limits;
+    /// Stops new deposits only. Exits are never paused.
+    bool public depositsPaused;
 
     event Deposit(address indexed from, uint256 indexed asset, uint256 amount, uint256 leafIndex);
     event Spend(uint256 indexed nullifierHash, uint256 indexed actionType, uint256 asset, uint256 publicAmount);
     event Redeem(uint256 indexed nullifierHash, uint256 indexed kind, uint256 indexed id);
     event Withdrawal(address indexed recipient, uint256 indexed asset, uint256 amount);
+    event DepositsPaused(bool paused);
+    event LimitsSet(uint256 indexed asset, uint256 maxDeposit, uint256 tvlCap);
 
     error UnknownAsset();
     error BadAmount();
@@ -92,21 +109,40 @@ contract ShieldedPool is PoseidonMerkleTree, ReentrancyGuard {
     error ZeroRecipient();
     error BadKind();
     error NotBatches();
+    error DepositsArePaused();
+    error AboveMaxDeposit();
+    error AboveTvlCap();
 
     constructor(
+        address owner_,
         IVerifier spendVerifier_,
         IVerifier redeemVerifier_,
         Markets markets_,
         BatchSwapper batches_,
         IERC20 usdc,
         IERC20 weth
-    ) {
+    ) Ownable(owner_) {
         spendVerifier = spendVerifier_;
         redeemVerifier = redeemVerifier_;
         markets = markets_;
         batches = batches_;
         assets[ASSET_USDC] = usdc;
         assets[ASSET_WETH] = weth;
+    }
+
+    // --- guard rails (owner) -------------------------------------------------
+
+    function setDepositsPaused(bool paused) external onlyOwner {
+        depositsPaused = paused;
+        emit DepositsPaused(paused);
+    }
+
+    /// @notice Caps deposits of `asset`; 0 lifts a limit. Lowering the TVL cap
+    ///         below what the pool holds only blocks new deposits.
+    function setLimits(uint256 asset, uint128 maxDeposit, uint128 tvlCap) external onlyOwner {
+        _token(asset);
+        limits[asset] = Limits(maxDeposit, tvlCap);
+        emit LimitsSet(asset, maxDeposit, tvlCap);
     }
 
     // --- deposit -------------------------------------------------------------
@@ -123,6 +159,7 @@ contract ShieldedPool is PoseidonMerkleTree, ReentrancyGuard {
         IERC20 token = _token(asset);
         if (amount == 0 || amount > MAX_AMOUNT) revert BadAmount();
         if (precommitment >= SNARK_FIELD) revert NotInField();
+        _checkLimits(token, asset, amount);
 
         token.safeTransferFrom(msg.sender, address(this), amount);
         leafIndex = _insert(PoseidonT5.hash([TAG_BALANCE, asset, amount, precommitment]), ciphertext);
@@ -259,6 +296,16 @@ contract ShieldedPool is PoseidonMerkleTree, ReentrancyGuard {
     }
 
     // --- internals -----------------------------------------------------------
+
+    /// @dev The TVL is the pool's token balance: open stakes and batch inputs
+    ///      included, since they sit here too. A direct transfer counts toward
+    ///      it, so a donation can only use up cap, never move money.
+    function _checkLimits(IERC20 token, uint256 asset, uint256 amount) internal view {
+        if (depositsPaused) revert DepositsArePaused();
+        Limits memory l = limits[asset];
+        if (l.maxDeposit != 0 && amount > l.maxDeposit) revert AboveMaxDeposit();
+        if (l.tvlCap != 0 && token.balanceOf(address(this)) + amount > l.tvlCap) revert AboveTvlCap();
+    }
 
     function _token(uint256 asset) internal view returns (IERC20 token) {
         token = assets[asset];

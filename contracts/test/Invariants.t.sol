@@ -27,6 +27,7 @@ abstract contract PoolFixture is Test {
         weth = new TestToken("WETH", 18);
         markets = new Markets(address(this));
         pool = new ShieldedPool(
+            address(this),
             IVerifier(address(new SpendVerifier())),
             IVerifier(address(new RedeemVerifier())),
             markets,
@@ -225,5 +226,107 @@ contract PoolInvariantTest is StdInvariant, PoolFixture {
     /// forge-config: default.invariant.depth = 40
     function invariant_oneLeafPerDeposit() public view {
         assertEq(pool.nextLeafIndex(), handler.deposits());
+    }
+}
+
+/// Accepts every proof, so the guard-rail invariant can fuzz withdrawals freely.
+contract AcceptAllVerifier is IVerifier {
+    function verify(bytes calldata, bytes32[] calldata) external pure returns (bool) {
+        return true;
+    }
+}
+
+/// The owner pauses and caps at random while users deposit and withdraw.
+/// Deposits must respect whatever is set at the time; withdrawals must never
+/// fail because of it.
+contract GuardRailHandler is Test {
+    ShieldedPool pool;
+    TestToken usdc;
+    address owner;
+    uint256 nextNullifier = 1;
+    uint256 public exitFailures;
+    uint256 public exits;
+    uint256 public limitBreaches;
+
+    constructor(ShieldedPool pool_, TestToken usdc_, address owner_) {
+        pool = pool_;
+        usdc = usdc_;
+        owner = owner_;
+    }
+
+    function pause(bool paused) external {
+        vm.prank(owner);
+        pool.setDepositsPaused(paused);
+    }
+
+    function setLimits(uint128 maxDeposit, uint128 tvlCap) external {
+        vm.prank(owner);
+        pool.setLimits(1, uint128(bound(maxDeposit, 0, 1e12)), uint128(bound(tvlCap, 0, 1e13)));
+    }
+
+    function deposit(uint96 amount) external {
+        amount = uint96(bound(amount, 1, 1e12));
+        (uint128 maxDeposit, uint128 tvlCap) = pool.limits(1);
+        bool allowed = !pool.depositsPaused() && (maxDeposit == 0 || amount <= maxDeposit)
+            && (tvlCap == 0 || usdc.balanceOf(address(pool)) + amount <= tvlCap);
+        usdc.mint(address(this), amount);
+        usdc.approve(address(pool), amount);
+        try pool.deposit(1, amount, 1, "") {
+            if (!allowed) limitBreaches++;
+        } catch {
+            if (allowed) limitBreaches++;
+        }
+    }
+
+    function withdraw(uint256 amount, address recipient) external {
+        uint256 held = usdc.balanceOf(address(pool));
+        if (held == 0) return;
+        ShieldedPool.SpendArgs memory a;
+        a.root = pool.getLastRoot();
+        a.nullifierHash = nextNullifier++;
+        a.asset = 1;
+        a.changeCommitment = 1;
+        a.publicAmount = bound(amount, 1, held);
+        a.actionType = 1;
+        a.recipient = recipient == address(0) || recipient == address(pool) ? address(1) : recipient;
+        exits++;
+        try pool.spend(a, "", "", "") {}
+        catch {
+            exitFailures++;
+        }
+    }
+}
+
+contract GuardRailInvariantTest is StdInvariant, Test {
+    ShieldedPool pool;
+    GuardRailHandler handler;
+
+    function setUp() public {
+        TestToken usdc = new TestToken("USDC", 6);
+        Markets markets = new Markets(address(this));
+        IVerifier ok = new AcceptAllVerifier();
+        pool = new ShieldedPool(
+            address(this),
+            ok,
+            ok,
+            markets,
+            BatchSwapper(payable(address(0))),
+            IERC20(address(usdc)),
+            IERC20(address(new TestToken("WETH", 18)))
+        );
+        handler = new GuardRailHandler(pool, usdc, address(this));
+        targetContract(address(handler));
+    }
+
+    /// forge-config: default.invariant.runs = 64
+    /// forge-config: default.invariant.depth = 60
+    function invariant_exitsNeverBlocked() public view {
+        assertEq(handler.exitFailures(), 0);
+    }
+
+    /// forge-config: default.invariant.runs = 64
+    /// forge-config: default.invariant.depth = 60
+    function invariant_depositsFollowLimits() public view {
+        assertEq(handler.limitBreaches(), 0);
     }
 }

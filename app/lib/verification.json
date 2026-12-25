@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-25T12:05:57.452Z",
-  "commit": "8d92179bad7608e78edac9a82283a3d19a789672",
+  "generatedAt": "2026-12-25T14:48:12.435Z",
+  "commit": "7dfb9277ba2cf72449e25e8100405e10a54e49dc",
   "tools": {
     "nargo": "1.0.0-beta.25",
     "forge": "1.7.1",
@@ -273,7 +273,7 @@
   },
   "forge": {
     "ok": true,
-    "seconds": 8.3,
+    "seconds": 9.2,
     "suites": [
       {
         "name": "BatchSwapperTest",
@@ -506,6 +506,24 @@
         ]
       },
       {
+        "name": "GuardRailInvariantTest",
+        "file": "test/Invariants.t.sol",
+        "tests": [
+          {
+            "name": "invariant_depositsFollowLimits",
+            "pass": true,
+            "kind": "invariant",
+            "runs": 64
+          },
+          {
+            "name": "invariant_exitsNeverBlocked",
+            "pass": true,
+            "kind": "invariant",
+            "runs": 64
+          }
+        ]
+      },
+      {
         "name": "ImportsTest",
         "file": "test/Imports.t.sol",
         "tests": [
@@ -556,6 +574,11 @@
             "kind": "unit"
           },
           {
+            "name": "test_onlyOwnerChangesResolver",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
             "name": "test_onlyOwnerCreates",
             "pass": true,
             "kind": "unit"
@@ -596,12 +619,38 @@
             "kind": "unit"
           },
           {
+            "name": "test_resolverChangeCanBeCancelled",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_resolverChangeIsTimelocked",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
             "name": "test_sportsMarketCannotUseFeed",
             "pass": true,
             "kind": "unit"
           },
           {
             "name": "test_staleFeedRejected",
+            "pass": true,
+            "kind": "unit"
+          }
+        ]
+      },
+      {
+        "name": "NetworkTest",
+        "file": "test/Network.t.sol",
+        "tests": [
+          {
+            "name": "test_sepoliaReadsItsFiles",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_unknownChainReverts",
             "pass": true,
             "kind": "unit"
           }
@@ -850,6 +899,16 @@
             "kind": "unit"
           },
           {
+            "name": "test_configChangeCanBeCancelled",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_configChangeWaitsForDelay",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
             "name": "test_executesBatchesAndDonatesInOneReport",
             "pass": true,
             "kind": "unit"
@@ -916,7 +975,17 @@
             "kind": "unit"
           },
           {
+            "name": "test_exitsNeverPaused",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
             "name": "test_fullStoryAndSolvency",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_maxDepositAndTvlCap",
             "pass": true,
             "kind": "unit"
           },
@@ -931,7 +1000,17 @@
             "kind": "unit"
           },
           {
+            "name": "test_onlyOwnerSetsGuardRails",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
             "name": "test_onlyPoolCanAddBets",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_pauseStopsDepositsOnly",
             "pass": true,
             "kind": "unit"
           },
@@ -999,6 +1078,11 @@
             "name": "test_winnerClaimsHiddenPayout",
             "pass": true,
             "kind": "unit"
+          },
+          {
+            "name": "test_zeroLiftsLimits",
+            "pass": true,
+            "kind": "unit"
           }
         ]
       },
@@ -1057,9 +1141,9 @@
         ]
       }
     ],
-    "passed": 136,
+    "passed": 150,
     "failed": 0,
-    "total": 136
+    "total": 150
   },
   "cre": {
     "ok": true,
@@ -1127,13 +1211,17 @@
           {
             "name": "espnOutcome routes racing refs",
             "pass": true
+          },
+          {
+            "name": "match deployments/*.json (run `bun run sync-config` after a deploy)",
+            "pass": true
           }
         ]
       }
     ],
-    "passed": 15,
+    "passed": 16,
     "failed": 0,
-    "total": 15
+    "total": 16
   },
   "snippets": {
     "spend": {

@@ -1,6 +1,7 @@
 // Creates QuietOdds markets on Sepolia from the deployer (the Markets owner).
 //
-//   npm run markets -w scripts -- december      football, F1 and price markets for December 2026
+//   npm run markets -w scripts -- v3            the v3 launch set: football and price markets, Dec 26 – Jan 16
+//   npm run markets -w scripts -- december      football, F1 and price markets for December 2026 (v2, already created)
 //   npm run markets -w scripts -- launch        the November 2026 launch set (already created)
 //   npm run markets -w scripts -- demo [min]    replay markets for a demo video,
 //                                               closing in `min` minutes (default 8)
@@ -71,6 +72,23 @@ const DECEMBER: Spec[] = [
   { question: "Will ETH end 2026 above $2,000? (Dec 31, 23:00 UTC)", outcomes: "No|Yes", close: at("2026-12-31T23:00:00Z"), source: PRICE, feed: ETH_USD, threshold: usd8(2_000) },
 ];
 
+// v3 (guard rails) launch set. ESPN ids and kick-off times checked on 25 Dec 2026;
+// Chainlink on Sepolia read ETH ≈ $1,588 and BTC ≈ $49,775.
+const V3: Spec[] = [
+  { question: "Newcastle United vs Manchester City (Premier League, Dec 26)", outcomes: "Newcastle United|Draw|Manchester City", close: at("2026-12-26T20:00:00Z"), source: SPORTS, ref: "espn:soccer/eng.1:401878732" },
+  { question: "Crystal Palace vs Arsenal (Premier League, Dec 27)", outcomes: "Crystal Palace|Draw|Arsenal", close: at("2026-12-27T19:00:00Z"), source: SPORTS, ref: "espn:soccer/eng.1:401878735" },
+  { question: "Aston Villa vs Liverpool (Premier League, Dec 30)", outcomes: "Aston Villa|Draw|Liverpool", close: at("2026-12-30T20:15:00Z"), source: SPORTS, ref: "espn:soccer/eng.1:401879194" },
+  { question: "Espanyol vs Barcelona (La Liga, Jan 2)", outcomes: "Espanyol|Draw|Barcelona", close: at("2027-01-02T20:00:00Z"), source: SPORTS, ref: "espn:soccer/esp.1:401882754" },
+  { question: "Real Madrid vs Getafe (La Liga, Jan 3)", outcomes: "Real Madrid|Draw|Getafe", close: at("2027-01-03T15:15:00Z"), source: SPORTS, ref: "espn:soccer/esp.1:401882749" },
+  { question: "Manchester City vs Tottenham Hotspur (Premier League, Jan 3)", outcomes: "Manchester City|Draw|Tottenham Hotspur", close: at("2027-01-03T16:30:00Z"), source: SPORTS, ref: "espn:soccer/eng.1:401879180" },
+  { question: "Manchester United vs Newcastle United (Premier League, Jan 7)", outcomes: "Manchester United|Draw|Newcastle United", close: at("2027-01-07T20:00:00Z"), source: SPORTS, ref: "espn:soccer/eng.1:401879170" },
+  { question: "Osasuna vs Barcelona (La Liga, Jan 10)", outcomes: "Osasuna|Draw|Barcelona", close: at("2027-01-10T20:00:00Z"), source: SPORTS, ref: "espn:soccer/esp.1:401882740" },
+  { question: "Hull City vs Arsenal (Premier League, Jan 16)", outcomes: "Hull City|Draw|Arsenal", close: at("2027-01-16T15:00:00Z"), source: SPORTS, ref: "espn:soccer/eng.1:401878723" },
+  { question: "Will ETH end 2026 above $1,600? (Dec 31, 23:00 UTC)", outcomes: "No|Yes", close: at("2026-12-31T23:00:00Z"), source: PRICE, feed: ETH_USD, threshold: usd8(1_600) },
+  { question: "Will BTC be above $50,000 at 12:00 UTC on Jan 5?", outcomes: "No|Yes", close: at("2027-01-05T12:00:00Z"), source: PRICE, feed: BTC_USD, threshold: usd8(50_000) },
+  { question: "Will ETH be above $1,700 at 12:00 UTC on Jan 15?", outcomes: "No|Yes", close: at("2027-01-15T12:00:00Z"), source: PRICE, feed: ETH_USD, threshold: usd8(1_700) },
+];
+
 function demo(minutes: number): Spec[] {
   const close = Math.floor(Date.now() / 1000) + minutes * 60;
   return [
@@ -100,6 +118,6 @@ async function create(s: Spec) {
 }
 
 const [mode = "launch", arg] = process.argv.slice(2);
-const specs = mode === "demo" ? demo(Number(arg ?? 8)) : mode === "december" ? DECEMBER : mode === "launch" ? LAUNCH : null;
-if (!specs) throw new Error(`unknown mode "${mode}": use december, launch or demo [minutes]`);
+const specs = mode === "demo" ? demo(Number(arg ?? 8)) : mode === "v3" ? V3 : mode === "december" ? DECEMBER : mode === "launch" ? LAUNCH : null;
+if (!specs) throw new Error(`unknown mode "${mode}": use v3, december, launch or demo [minutes]`);
 for (const s of specs) await create(s);

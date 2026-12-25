@@ -14,12 +14,16 @@ import {BatchSwapper} from "./BatchSwapper.sol";
 ///         KeystoneForwarder. No one on the team decides a result.
 /// @dev    Report = abi.encode(Action[]). One report can settle many markets;
 ///         each action runs in its own try/catch so one stale action (e.g. an
-///         already-resolved market) cannot block the rest.
+///         already-resolved market) cannot block the rest. Whoever controls
+///         the forwarder and workflow owner decides results, so changing them
+///         takes CONFIG_DELAY, like Markets' resolver.
 contract ResolverReceiver is IReceiver, Ownable {
     uint8 public constant KIND_RESOLVE = 1;
     uint8 public constant KIND_CANCEL = 2;
     uint8 public constant KIND_EXECUTE_BATCH = 3; // id = batch id
     uint8 public constant KIND_DONATE_FEES = 4; // donate accrued market fees to LPs
+    /// A forwarder or workflow-owner change is public this long before it takes effect.
+    uint256 public constant CONFIG_DELAY = 2 days;
 
     struct Action {
         uint8 kind;
@@ -35,29 +39,62 @@ contract ResolverReceiver is IReceiver, Ownable {
     /// The forwarder relays any workflow's reports, so this pins ours.
     address public expectedWorkflowOwner;
 
+    struct PendingConfig {
+        address forwarder;
+        address workflowOwner;
+        uint64 readyAt; // 0 = nothing pending
+    }
+
+    PendingConfig public pendingConfig;
+
     event ActionApplied(uint8 indexed kind, uint256 indexed id, uint8 outcome);
     event ActionFailed(uint8 indexed kind, uint256 indexed id, bytes reason);
     event ForwarderSet(address forwarder);
     event WorkflowOwnerSet(address workflowOwner);
+    event ConfigProposed(address forwarder, address workflowOwner, uint256 readyAt);
+    event ConfigChangeCancelled();
 
     error UnauthorizedForwarder(address caller);
     error UnauthorizedWorkflow(address workflowOwner);
+    error NoPendingConfig();
+    error ConfigDelayNotOver();
 
-    constructor(address owner_, Markets markets_, BatchSwapper batches_, address forwarder_) Ownable(owner_) {
+    constructor(address owner_, Markets markets_, BatchSwapper batches_, address forwarder_, address workflowOwner_)
+        Ownable(owner_)
+    {
         markets = markets_;
         batches = batches_;
         forwarder = forwarder_;
+        expectedWorkflowOwner = workflowOwner_;
         emit ForwarderSet(forwarder_);
+        emit WorkflowOwnerSet(workflowOwner_);
     }
 
-    function setForwarder(address forwarder_) external onlyOwner {
-        forwarder = forwarder_;
-        emit ForwarderSet(forwarder_);
+    /// @notice Starts a change of forwarder and workflow owner (0 = any workflow);
+    ///         it can take effect after CONFIG_DELAY. A new proposal replaces the
+    ///         pending one and restarts the clock.
+    function proposeConfig(address forwarder_, address workflowOwner) external onlyOwner {
+        uint256 readyAt = block.timestamp + CONFIG_DELAY;
+        pendingConfig = PendingConfig(forwarder_, workflowOwner, uint64(readyAt));
+        emit ConfigProposed(forwarder_, workflowOwner, readyAt);
     }
 
-    function setExpectedWorkflowOwner(address workflowOwner) external onlyOwner {
-        expectedWorkflowOwner = workflowOwner;
-        emit WorkflowOwnerSet(workflowOwner);
+    function cancelConfigChange() external onlyOwner {
+        if (pendingConfig.readyAt == 0) revert NoPendingConfig();
+        delete pendingConfig;
+        emit ConfigChangeCancelled();
+    }
+
+    /// @notice Applies the pending change once its delay is over. Anyone may call it.
+    function applyConfig() external {
+        PendingConfig memory p = pendingConfig;
+        if (p.readyAt == 0) revert NoPendingConfig();
+        if (block.timestamp < p.readyAt) revert ConfigDelayNotOver();
+        delete pendingConfig;
+        forwarder = p.forwarder;
+        expectedWorkflowOwner = p.workflowOwner;
+        emit ForwarderSet(p.forwarder);
+        emit WorkflowOwnerSet(p.workflowOwner);
     }
 
     function supportsInterface(bytes4 interfaceId) external pure returns (bool) {

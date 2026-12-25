@@ -95,10 +95,14 @@ What QuietOdds protects, who could attack it, and where the limits are. This cov
   - Create markets (curated).
   - Set slippage within bounds.
   - Cancel stale markets and batches. Both refund 1:1.
+  - Pause new deposits, and cap them per deposit and in total per asset (ShieldedPool guard rails, for a capped launch).
+  - Propose a new resolver (Markets) or a new CRE forwarder and workflow owner (ResolverReceiver). The change is public on chain and only takes effect 2 days later, so anyone can see it coming and withdraw or wait for open markets to settle first. It can be cancelled during the wait.
 - **Can't:**
   - Move user funds.
+  - Pause or cap exits: withdrawals, bets, claims and refunds never check the pause or the caps (tested, plus a fuzzed invariant).
   - Change a market's outcome after it is resolved.
-- **Not done yet:** no multisig or timelock. Both are planned before mainnet.
+  - Swap the resolver instantly to settle a market their way.
+- **Not done yet:** the owner is one key, not a multisig. A Safe is planned before mainnet.
 
 ### MEV searchers
 

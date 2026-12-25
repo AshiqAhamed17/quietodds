@@ -86,6 +86,7 @@ function WalletDeposit() {
     contracts: ASSETS.map((x) => ({ abi: erc20Abi, address: x.token, functionName: "balanceOf" as const, args: [address!] as const })),
     query: { enabled: !!address },
   });
+  const rails = useDepositRails(a.id, a.token);
 
   const wait = async (hash: `0x${string}`) => {
     const r = await client!.waitForTransactionReceipt({ hash });
@@ -99,6 +100,9 @@ function WalletDeposit() {
       if (value <= 0n) throw new Error("Enter an amount");
       const have = await client!.readContract({ abi: erc20Abi, address: a.token, functionName: "balanceOf", args: [address!] });
       if (value > have) throw new Error(`Your wallet has ${fmt(have, a.decimals)} ${a.label}`);
+      if (rails.paused) throw new Error(PAUSED);
+      if (rails.maxDeposit && value > rails.maxDeposit) throw new Error(`The most one deposit can be is ${fmt(rails.maxDeposit, a.decimals)} ${a.label}`);
+      if (rails.room !== undefined && value > rails.room) throw new Error(`The pool is near its ${a.label} cap: up to ${fmt(rails.room, a.decimals)} ${a.label} fits`);
       onStep("sync");
       const note = await nextShieldNote(acct, a.id, value);
       onStep("relay");
@@ -138,9 +142,19 @@ function WalletDeposit() {
         Amount
         <AmountInput symbol={a.label} value={amount} onChange={setAmount} />
       </label>
-      <button className="btn primary" onClick={() => void deposit()} disabled={state.busy}>
+      <button className="btn primary" onClick={() => void deposit()} disabled={state.busy || rails.paused}>
         {state.busy ? "Working…" : `Deposit ${amount || 0} ${a.label}`}
       </button>
+      {rails.paused ? (
+        <p className="field-error">{PAUSED}</p>
+      ) : (
+        (rails.maxDeposit || rails.room !== undefined) && (
+          <p className="hint">
+            Beta limits: {rails.maxDeposit ? `up to ${fmt(rails.maxDeposit, a.decimals)} ${a.label} per deposit` : "no per-deposit limit"}
+            {rails.room !== undefined && `, ${fmt(rails.room, a.decimals)} ${a.label} left under the pool cap`}.
+          </p>
+        )
+      )}
       {a.id === ASSET.WETH && (
         <button className="btn" onClick={() => void wrap()} disabled={state.busy}>
           Wrap {amount || 0} ETH → WETH first
@@ -156,6 +170,25 @@ function WalletDeposit() {
       <ActionStatus state={state} steps={{ sync: "Picking your next note through Anon-RPC", relay: "Confirm in your wallet (approve, then deposit)" }} />
     </div>
   );
+}
+
+const PAUSED = "New deposits are paused. Withdrawals, bets and claims still work.";
+
+/// The pool's guard rails for one asset: the deposit pause, the per-deposit
+/// limit and the room left under the TVL cap (undefined: no cap).
+function useDepositRails(asset: bigint, token: Address) {
+  const { data } = useReadContracts({
+    contracts: [
+      { abi: shieldedPoolAbi, address: DEPLOYMENT.pool, functionName: "depositsPaused" },
+      { abi: shieldedPoolAbi, address: DEPLOYMENT.pool, functionName: "limits", args: [asset] },
+      { abi: erc20Abi, address: token, functionName: "balanceOf", args: [DEPLOYMENT.pool] },
+    ],
+  });
+  const paused = data?.[0]?.result === true;
+  const [maxDeposit, tvlCap] = (data?.[1]?.result as readonly [bigint, bigint] | undefined) ?? [0n, 0n];
+  const held = data?.[2]?.result as bigint | undefined;
+  const room = tvlCap > 0n && held !== undefined ? (tvlCap > held ? tvlCap - held : 0n) : undefined;
+  return { paused, maxDeposit: maxDeposit > 0n ? maxDeposit : undefined, room };
 }
 
 const DESTINATIONS = [

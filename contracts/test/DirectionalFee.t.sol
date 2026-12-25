@@ -35,6 +35,7 @@ contract DirectionalFeeTest is Deployers {
         deployFreshManagerAndRouters();
         deployMintAndApprove2Currencies();
         ShieldedPool pool = new ShieldedPool(
+            address(this),
             IVerifier(address(0)),
             IVerifier(address(0)),
             new Markets(address(this)),

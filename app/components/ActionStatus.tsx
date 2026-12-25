@@ -21,13 +21,21 @@ export function useAction() {
       const r = (await fn((step) => setState((s) => ({ ...s, step })))) || {};
       setState({ busy: false, step: "done", tx: r.txHash, summary: r.summary });
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const raw = e instanceof Error ? e.message : String(e);
+      const msg = Object.entries(GUARD_RAILS).find(([name]) => raw.includes(name))?.[1] ?? raw;
       setState({ busy: false, error: msg.length > 300 ? msg.slice(0, 300) + "…" : msg });
     }
   }, []);
   const reset = useCallback(() => setState({ busy: false }), []);
   return { state, run, reset };
 }
+
+/// ShieldedPool's guard-rail reverts, in words. They only ever stop new money coming in.
+const GUARD_RAILS: Record<string, string> = {
+  DepositsArePaused: "New deposits are paused right now. Withdrawals, bets and claims still work.",
+  AboveMaxDeposit: "That's above the beta limit for one deposit. Try a smaller amount.",
+  AboveTvlCap: "The pool is at its beta cap for this token. Try a smaller amount, or later.",
+};
 
 const ORDER: Step[] = ["sync", "prove", "relay", "done"];
 

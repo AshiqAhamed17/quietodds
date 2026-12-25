@@ -14,7 +14,20 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 const RPC = process.env.POOL_SNAPSHOT_RPC_URL ?? "https://ethereum-sepolia-rpc.publicnode.com";
-const client = createPublicClient({ chain: CHAIN, transport: http(RPC, { retryCount: 5 }) });
+
+/// publicnode is load-balanced, and some of its nodes have pruned old logs ("pruned
+/// history unavailable"). The Gloam SDK takes that answer as final, so ask again here:
+/// another try usually lands on a node that has them.
+const retryPruned: typeof fetch = async (input, init) => {
+  for (let i = 1; ; i++) {
+    const res = await fetch(input, init);
+    if (i >= 10) return res;
+    const body = await res.clone().text();
+    if (!/pruned|history unavailable/i.test(body)) return res;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+};
+const client = createPublicClient({ chain: CHAIN, transport: http(RPC, { retryCount: 5, fetchFn: retryPruned }) });
 
 const json = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === "bigint" ? x.toString() : x));
 
@@ -39,7 +52,9 @@ export async function GET() {
         "cache-control": "public, max-age=60, s-maxage=300, stale-while-revalidate=86400",
       },
     });
-  } catch {
+  } catch (e) {
+    // RPC errors can echo the URL, which may carry an API key.
+    console.error("gloam-snapshot:", (e instanceof Error ? e.message : String(e)).replace(/https?:\/\/\S+/g, "<url>").slice(0, 500));
     return NextResponse.json({ error: "snapshot unavailable" }, { status: 503, headers: { "cache-control": "no-store" } });
   }
 }

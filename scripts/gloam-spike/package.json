@@ -1,0 +1,13 @@
+{
+  "name": "gloam-spike",
+  "private": true,
+  "type": "module",
+  "description": "Phase 1.6.1 spike: can a Gloam unshield pay a contract with proof-bound calldata? Not a workspace.",
+  "scripts": { "spike": "tsx gloam-spike.ts" },
+  "dependencies": {
+    "@gloamtrade/sdk": "0.18.0",
+    "snarkjs": "0.7.5",
+    "tsx": "^4.23.15",
+    "viem": "^2.55.2"
+  }
+}

@@ -37,3 +37,4 @@ lean/.lake/
 # Privacy Pools spike note state (keys are re-derived, but note secrets live here)
 scripts/pp-spike/.pp-state/
 scripts/.pp-ui-smoke.png
+scripts/gloam-spike/.gloam-state/

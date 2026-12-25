@@ -175,6 +175,7 @@ Every read the app makes goes through the EF's Anon-RPC:
 - **What is covered:** odds, pool state, note scanning, Merkle paths, batch state.
 - **How:** [`app/lib/wagmi.ts`](app/lib/wagmi.ts) L13 sets the one wagmi transport with `fetchFn: anonFetch`, and [`app/lib/anonRpc.ts`](app/lib/anonRpc.ts) runs one hash-pinned `AnonRpcWorker` per tab. Reads are batched so each mixnet round trip carries many calls.
 - **Default:** it is on by default. The nav chip shows the live state and lets you turn it off.
+- **Old history comes from a snapshot:** unlocking loads the pool's past events from one CDN-cached file ([`app/app/api/pool-snapshot/route.ts`](app/app/api/pool-snapshot/route.ts)), the same for every visitor, and scans only newer blocks through the mixnet. The browser checks the rebuilt Merkle root on chain before using it.
 
 **Why it matters here.** A shielded pool hides the link between deposit and spend on chain. But an RPC node could see an IP read the Merkle tree and fetch a path, and then see the relayer submit a spend seconds later. That timing would link the two. Routing reads through the mixnet removes that link.
 

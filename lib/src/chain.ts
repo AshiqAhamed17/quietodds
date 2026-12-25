@@ -63,15 +63,40 @@ export async function fetchPoolState(
   return { leaves, nullifiers, toBlock: end };
 }
 
+/** The pool's state as JSON (bigints as decimal strings), for a cached snapshot. */
+export interface PoolStateJson {
+  leaves: { index: number; leaf: string; ciphertext: `0x${string}` }[];
+  nullifiers: string[];
+  toBlock: string;
+}
+
+export const poolStateToJson = (s: PoolState): PoolStateJson => ({
+  leaves: s.leaves.map((l) => ({ index: l.index, leaf: l.leaf.toString(), ciphertext: l.ciphertext })),
+  nullifiers: [...s.nullifiers].map(String),
+  toBlock: s.toBlock.toString(),
+});
+
+/** Parses a snapshot and checks its leaves run 0, 1, 2… with no gaps. */
+export function poolStateFromJson(j: PoolStateJson): PoolState {
+  const leaves = j.leaves.map((l) => ({ index: l.index, leaf: BigInt(l.leaf), ciphertext: l.ciphertext }));
+  leaves.forEach((l, i) => {
+    if (l.index !== i) throw new Error(`snapshot is missing leaf ${i}`);
+  });
+  return { leaves, nullifiers: new Set(j.nullifiers.map(BigInt)), toBlock: BigInt(j.toBlock) };
+}
+
 /** Load-balanced RPCs can answer from a node a block behind ("range extends
- *  beyond current head"); a short retry rides that out. */
+ *  beyond current head"), or, for old ranges, from a node that has pruned them
+ *  (publicnode behind the Anon-RPC mixnet, ~2 in 3 tries). Retrying lands on
+ *  another node; pruned history gets more tries. */
 async function retry<T>(fn: () => Promise<T>, attempts = 4): Promise<T> {
   for (let i = 1; ; i++) {
     try {
       return await fn();
     } catch (e) {
-      if (i >= attempts) throw e;
-      await new Promise((r) => setTimeout(r, 1500 * i));
+      const pruned = /pruned|history unavailable/i.test(e instanceof Error ? e.message : String(e));
+      if (i >= (pruned ? 10 : attempts)) throw e;
+      await new Promise((r) => setTimeout(r, pruned ? 500 : 1500 * i));
     }
   }
 }

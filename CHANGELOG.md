@@ -13,6 +13,11 @@ All notable changes to QuietOdds. Dates are in UTC.
 ### Changed
 
 - Relayer errors from other contracts' reverts show the error selector instead of "unknown".
+- On testnet the relayer caps fees at 0.10 USDC / 0.00005 WETH per call, so a Sepolia gas spike doesn't price users out.
+
+### Fixed
+
+- Unlocking could fail with Anon-RPC on ("pruned history unavailable"): old log ranges fail over the mixnet. The app now loads past pool events from a cached, root-checked snapshot (`/api/pool-snapshot`) and scans only new blocks; pruned-history errors also get more retries.
 
 ## [0.3.0] - 2026-11-28
 

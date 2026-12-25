@@ -7,6 +7,8 @@ import {
   KEY_MESSAGE,
   MerkleTree,
   fetchPoolState,
+  poolStateFromJson,
+  shieldedPoolAbi,
   keysFromSignature,
   keysFromSpendingKey,
   FIELD,
@@ -99,6 +101,29 @@ export function PrivateAccountProvider({ children }: { children: React.ReactNode
     cache.current = null;
   }, [address]);
 
+  /**
+   * The pool's history from the cached snapshot plus a short scan of the blocks
+   * after it through Anon-RPC (old ranges are what fail over the mixnet). Only
+   * used if the rebuilt tree's root is one the pool knows; null otherwise.
+   */
+  const fromSnapshot = useCallback(async (): Promise<PoolState | null> => {
+    if (!client) return null;
+    try {
+      const res = await fetch("/api/pool-snapshot");
+      if (!res.ok) return null;
+      const snap = poolStateFromJson(await res.json());
+      const from = snap.toBlock > DEPLOYMENT.deployBlock + 20n ? snap.toBlock - 20n : DEPLOYMENT.deployBlock;
+      const delta = await fetchPoolState(client as never, DEPLOYMENT.pool, from, { firstIndex: snap.leaves.length });
+      const leaves = [...snap.leaves, ...delta.leaves];
+      const root = new MerkleTree(leaves.map((l) => l.leaf)).root;
+      const known = await client.readContract({ address: DEPLOYMENT.pool, abi: shieldedPoolAbi, functionName: "isKnownRoot", args: [root] });
+      if (!known) return null;
+      return { leaves, nullifiers: new Set([...snap.nullifiers, ...delta.nullifiers]), toBlock: delta.toBlock };
+    } catch {
+      return null;
+    }
+  }, [client]);
+
   const runScan = useCallback(
     async (k: Keys, incremental = false): Promise<{ notes: OwnedNote[]; tree: MerkleTree } | null> => {
       if (!client) return null;
@@ -129,14 +154,14 @@ export function PrivateAccountProvider({ children }: { children: React.ReactNode
         }
       }
       try {
-        setScan({ phase: "logs", progress: 0, detail: "Reading the pool's history through Anon-RPC…" });
-        const state = await fetchPoolState(client as never, DEPLOYMENT.pool, DEPLOYMENT.deployBlock, {
+        setScan({ phase: "logs", progress: 0.1, detail: "Loading the pool's history…" });
+        const state = (await fromSnapshot()) ?? (await fetchPoolState(client as never, DEPLOYMENT.pool, DEPLOYMENT.deployBlock, {
           onProgress: (done, total) => {
             if (!live() || total === 0n) return;
             const f = Number((done * 1000n) / total) / 1000;
             setScan({ phase: "logs", progress: 0.7 * f, detail: `Scanned ${done.toLocaleString()} of ${total.toLocaleString()} blocks` });
           },
-        });
+        }));
         if (!live()) return null;
         setScan({ phase: "decrypt", progress: 0.7, detail: `Trying ${state.leaves.length} note backups with your viewing key…` });
         const owned = await scanNotes(k, state.leaves, (h) => state.nullifiers.has(h), (done, total) => {
@@ -156,7 +181,7 @@ export function PrivateAccountProvider({ children }: { children: React.ReactNode
         return null;
       }
     },
-    [client],
+    [client, fromSnapshot],
   );
 
   const unlock = useCallback(async () => {

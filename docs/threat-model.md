@@ -31,6 +31,7 @@ What QuietOdds protects, who could attack it, and where the limits are. This cov
 
 - **The risk:** without protection, the node sees your IP read the Merkle tree, fetch your note's path and poll a market. Seconds later the relayer submits a spend against that root. That timing links your IP to the bet.
 - **Mitigation:** every read the app makes goes through the EF's Anon-RPC mixnet (`app/lib/wagmi.ts`, `app/lib/anonRpc.ts`).
+- **Pool history snapshot:** unlocking first loads the pool's past leaves and nullifiers from `/api/pool-snapshot`, one CDN-cached file that every visitor gets, then scans only the newer blocks through the mixnet. (Old log ranges fail over the mixnet: publicnode's backends behind its exit nodes have pruned them.) Fetching the snapshot says no more than loading the page. The browser checks the rebuilt tree's root with `ShieldedPool.isKnownRoot` and falls back to a full mixnet scan if it doesn't match, so a bad snapshot can't make you prove against fake leaves. It could hide a spent nullifier, which would only make a spent note look spendable until the relayer refuses it.
 - **Gaps:**
   - Wallet transactions use the wallet's RPC.
   - The worker's one-time bootstrap read is direct.

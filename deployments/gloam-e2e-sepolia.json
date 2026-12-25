@@ -1,0 +1,38 @@
+{
+  "network": "sepolia",
+  "bridge": "0xe6624fe8Bc767Faa545e78F84115Fd71EEb414a3",
+  "gloamVault": "0x465EbfcdE1e384C7B1e8388E1aFEA95438c7A0ef",
+  "relayer": "http://localhost:8787",
+  "steps": [
+    {
+      "step": "shield 2 USDC from the wallet into Gloam (public)",
+      "tx": "0x6532860f218f0df9c1c3fd899324046a80604c9140cd9d504ae2719a4dc0d1b3",
+      "gasUsed": "1543557"
+    },
+    {
+      "step": "fund from Gloam: a 0.5 USDC note → a 0.44875 USDC private QuietOdds note (relayed, fee 0.05 USDC)",
+      "tx": "0xd9b5fe56f039c5da7643ead4c20ffb70f34966ea7ce956b56c1d02bf7d75f12e",
+      "gasUsed": "1679689"
+    },
+    {
+      "step": "private bet 0.2 USDC on market 42, side 0, from the Gloam-funded note (relayed)",
+      "tx": "0x5b9a8af8a78e1f3ad29ebdebf77e45b3f87c9996baf563b46d5f2ae0b59c1c58",
+      "gasUsed": "5609669"
+    },
+    {
+      "step": "cash out 1/2: private QuietOdds withdraw of 0.55 USDC to a drop (relayed)",
+      "tx": "0x628a9b0b3df45493f8656a47bbaa88f4069b29d30de4ca289a57224736f22538",
+      "gasUsed": "4869971"
+    },
+    {
+      "step": "cash out 2/2: collect the drop into a 0.5 USDC Gloam note and post its sealed ticket (relayed, fee 0.05 USDC)",
+      "tx": "0x5ff18e7417022753325bac7e4aad0072b6dbca9fb74145b83c07f3befbef77b4",
+      "gasUsed": "1768329"
+    },
+    {
+      "step": "…the payment-board post (same request)",
+      "tx": "0x6b1cf947bb6499656b164b6198aa11935f2fde203dec17790145509b11168e9a",
+      "gasUsed": "166808"
+    }
+  ]
+}

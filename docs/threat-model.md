@@ -64,6 +64,19 @@ What QuietOdds protects, who could attack it, and where the limits are. This cov
 - **Keys:** one wallet signature (0xbow's "Standardized Secret Derivation" message, separate from the QuietOdds key message) derives the Privacy Pools keys. They and the discovered notes live in the tab's memory only.
 - **Code we load:** the SDK runs in the browser and makes the Privacy Pools proof. Its proving keys come from IPFS and are checked against the sha256 digests in the pinned circuit manifest.
 
+### Funding from and cashing out to Gloam
+
+"Deposit → From Gloam" and "Withdraw → To Gloam" move USDC between [Gloam](https://gloam.trade) and QuietOdds through `GloamBridge`.
+
+- **Drops instead of bound calldata:** Gloam's unshield binds `[root, nullifier, asset, amount, to]` and a QuietOdds withdraw binds its recipient, so the recipient is a CREATE2 drop whose salt hashes the next destination (the new note, the relayer, the fee). Anyone can pay into a drop or collect it; only that destination can receive. A copied unshield proof only moves the money to the drop.
+- **Funding is atomic:** the unshield and the deposit happen in one call. If Gloam's cash-out fee is higher than planned, the collection comes up short and the whole call reverts, leaving the Gloam note unspent.
+- **Cash-out is two steps:** between the private withdraw and the shield, the money waits at the drop, where only the planned Gloam note can collect it. If the shield keeps failing (Gloam paused, a deposit limit), it stays there until it succeeds; the app checks Gloam's live limit first.
+- **The new Gloam note's secret:** made in the browser, sealed to the user's Gloam address before any money moves, kept in local storage until Gloam has it, and posted on Gloam's payment board after the shield. If the post fails, the app shows the sealed code to paste into Gloam. Only that Gloam address can open it. Until the user's Gloam app sweeps it, the browser that made it could spend it.
+- **What is public:** a Gloam unshield of that size to a contract-created address, a QuietOdds deposit from the bridge, and for cash-outs a QuietOdds withdraw to a drop and a Gloam deposit from the bridge. Amount and timing can link them, as with any deposit.
+- **Keys:** one wallet signature of Gloam's wallet-notes message derives the Gloam keys, the same derivation the Gloam app uses. They stay in the tab's memory. A wallet that doesn't sign deterministically gets a different account (and finds nothing).
+- **Reads and code:** Gloam's history comes from `/api/gloam-snapshot` (the same cached file for everyone; the Gloam SDK checks the rebuilt tree's root against the vault before a spend uses it), newer blocks through Anon-RPC. The Gloam SDK fetches its proving keys from gloam.trade.
+- **Trust in Gloam:** its vault and verifier, its owner's timelocked settings (fees, limits), and its payment board for discovery.
+
 ### Resolver (Chainlink CRE + data sources)
 
 - **Who can report:** `ResolverReceiver` only accepts reports from the configured forwarder and workflow owner.
@@ -113,6 +126,7 @@ What QuietOdds protects, who could attack it, and where the limits are. This cov
 | Hook delta accounting errors | PoolManager enforces zero net deltas; fuzz over all 4 swap shapes checks the taken amount and balances |
 | Reentrancy via hook → pool deposit | The pool takes hook deposits through its normal `deposit` path; `nonReentrant` on spend, redeem, executeBatch and donateFees |
 | `PrivacyPoolsDepositor` keeps or redirects funds | No admin and no other entry point; it pays the fee to `relayer` and deposits `received − fee` in the same call, and holds nothing after (tested). A note in another token pays it nothing and reverts. Tampered `data` fails Privacy Pools' context check (tested against a mock vault with the same rules, and live on Sepolia) |
+| `GloamBridge` keeps or redirects funds | No admin; each drop can be collected once, only into the destination its salt commits to; holds nothing after a call (tested: front-run unshield, wrong parameters, short payout, double collection, bad shield proof) |
 | Pool insolvency | Invariant test: token balance ≥ unspent notes + pending batch inputs |
 
 ## Note loss

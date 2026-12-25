@@ -8,6 +8,7 @@ All notable changes to QuietOdds. Dates are in UTC.
 
 - **Fund from Privacy Pools v2.** "Deposit → From Privacy Pools" moves an approved Privacy Pools note into a private QuietOdds balance in one relayed transaction, with no user wallet in it. New contract `PrivacyPoolsDepositor` on Sepolia (`0x418C…783E`), relayer route `POST /pp-fund`, and `encodeFundingData` / `ppFundBody` / `relayerApi.ppFund` in `@quietodds/lib`.
 - `scripts/pp-e2e.ts` (Privacy Pools deposit → fund → private bet on Sepolia) and `scripts/pp-ui-smoke.ts` (the tab in a real browser).
+- **Fund from and cash out to Gloam.** "Deposit → From Gloam" moves a Gloam note into a private QuietOdds balance in one relayed transaction; "Withdraw → To Gloam" sends part of the private balance into the user's own Gloam address. New contract `GloamBridge` on Sepolia (`0xe662…14a3`), using one-time CREATE2 drops so neither direction can be redirected; relayer routes `POST /gloam-fund` and `POST /gloam-cashout`; a cached, root-checked `/api/gloam-snapshot`. Spike write-up in `docs/gloam-spike.md`.
 - Privacy Pools sections in the README and threat model; the spike write-up in `docs/privacy-pools-spike.md`.
 
 ### Changed

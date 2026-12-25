@@ -50,6 +50,29 @@ Run with `scripts/pp-e2e.ts`, `scripts/pp-spike/` and `scripts/pp-ui-smoke.ts` (
 | …once approved: 1.55 USDC from it → a 1.5 USDC private note + 0.05 relayer fee (proved in 17 s in Node, 2.26M gas) | [0x7f94…9d86](https://sepolia.etherscan.io/tx/0x7f942066229a3d63b7216f61c4e3f2161c0d2cbdcb82e0d21cb54bb39fd49d86) |
 | …and a 0.2 USDC private bet from that new note (relayed) | [0x2ed7…32c5](https://sepolia.etherscan.io/tx/0x2ed7bd0f27c01764ad351cb83afda44a7d222ecf1ee0b0916e37db14d26132c5) |
 
+## Gloam
+
+From USER2, against Gloam's Sepolia vault through `GloamBridge`. The spike ([`scripts/gloam-spike`](../scripts/gloam-spike), stand-in relayer) and the browser runs ([`scripts/gloam-ui-smoke.ts`](../scripts/gloam-ui-smoke.ts)):
+
+| Step | Tx |
+|---|---|
+| Spike: fund from Gloam, a 2 USDC note → note #97 (1.995 USDC), one transaction | [0x2b93…42e3](https://sepolia.etherscan.io/tx/0x2b930d7407da5bbe938f8184265b2246208d85bd596ae86df5e8d7fd0c8f42e3) |
+| Spike: cash out 1 USDC — withdraw to a drop, shield, payment-board post | [0x2718…f5af](https://sepolia.etherscan.io/tx/0x27182203190bb4574168f67fa52c7e1ef8d30f906dc1109b243e8c5e4db3f5af), [0xf1fc…07ef](https://sepolia.etherscan.io/tx/0xf1fc84bdcf9f3d14c7b78af2c0120055c4b664cbc53758c3fcf06a21699007ef), [0x9800…41d1](https://sepolia.etherscan.io/tx/0x9800675b884f214a52191e47d06bab5d55f3026f957468883d69d003594641d1) |
+| Browser, "From Gloam": a 1 USDC note → 0.948 USDC private (23 s) | [0x7fa0…04b5d](https://sepolia.etherscan.io/tx/0x7fa0be18997d9ad4e99d9eedc8eafddc0b8a8004053dd3ad6f36eef505304b5d) |
+| Browser, "To Gloam": 0.5 USDC into the account's Gloam address (62 s) | [0x7699…b216a](https://sepolia.etherscan.io/tx/0x769927d03eca3a561da11f46fa80e17eb15eae5ad6f7a218564cfebb110b216a) |
+
+The end-to-end run (`npx tsx gloam-spike.ts e2e`) through the relayer's `/gloam-fund` and `/gloam-cashout` routes ([`deployments/gloam-e2e-sepolia.json`](../deployments/gloam-e2e-sepolia.json)):
+
+| Step | Tx | Gas |
+|---|---|---|
+| Shield 2 USDC from the wallet into Gloam (public) | [0x6532…d1b3](https://sepolia.etherscan.io/tx/0x6532860f218f0df9c1c3fd899324046a80604c9140cd9d504ae2719a4dc0d1b3) | 1.54M |
+| Fund from Gloam: a 0.5 USDC note → a 0.44875 USDC private note (relayed) | [0xd9b5…f12e](https://sepolia.etherscan.io/tx/0xd9b5fe56f039c5da7643ead4c20ffb70f34966ea7ce956b56c1d02bf7d75f12e) | 1.68M |
+| Private bet of 0.2 USDC on market #42 from that note (relayed) | [0x5b9a…1c58](https://sepolia.etherscan.io/tx/0x5b9a8af8a78e1f3ad29ebdebf77e45b3f87c9996baf563b46d5f2ae0b59c1c58) | 5.61M |
+| Cash out 1/2: private withdraw of 0.55 USDC to a drop (relayed) | [0x628a…2538](https://sepolia.etherscan.io/tx/0x628a9b0b3df45493f8656a47bbaa88f4069b29d30de4ca289a57224736f22538) | 4.87M |
+| Cash out 2/2: the drop → a 0.5 USDC Gloam note, and its sealed ticket on the payment board (one relayer request) | [0x5ff1…77b4](https://sepolia.etherscan.io/tx/0x5ff18e7417022753325bac7e4aad0072b6dbca9fb74145b83c07f3befbef77b4), [0x6b1c…8e9a](https://sepolia.etherscan.io/tx/0x6b1cf947bb6499656b164b6198aa11935f2fde203dec17790145509b11168e9a) | 1.77M + 0.17M |
+
+The account's Gloam scan then finds the 0.5 USDC as a received payment.
+
 ## Typical Sepolia gas
 
 | Action | Gas |
@@ -61,4 +84,6 @@ Run with `scripts/pp-e2e.ts`, `scripts/pp-spike/` and `scripts/pp-ui-smoke.ts` (
 | Withdraw | 5.0M |
 | Shielded swap | 1.4–1.9M |
 | Fund from Privacy Pools (`PrivacyPoolsDepositor.fund`) | 2.3M |
+| Fund from Gloam (`GloamBridge.fundFromGloam`) | 1.7–1.8M |
+| Cash out to Gloam (`GloamBridge.cashOutToGloam` + board post) | 1.8M + 0.17M |
 | CRE report (resolve + batch + donate) | 1.46M |

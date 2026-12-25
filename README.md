@@ -31,9 +31,9 @@ Markets settle through a **Chainlink CRE** workflow (ESPN for sports and F1, Cha
 You need a browser wallet with a little Sepolia ETH, plus test USDC from the [Circle faucet](https://faucet.circle.com).
 
 1. Open https://quietodds.ashq.xyz and connect your wallet. Unlocking signs one message to derive your private keys. They stay in your browser's memory.
-2. **Deposit** at least 1.05 USDC. This is the only public step. If you already hold USDC in [Privacy Pools](https://v2.privacypools.com), use **Deposit → From Privacy Pools** instead: an approved Privacy Pools note pays in directly, so your wallet never appears.
+2. **Deposit** at least 1.05 USDC. This is the only public step. If you already hold USDC in [Privacy Pools](https://v2.privacypools.com) or [Gloam](https://gloam.trade), use **Deposit → From Privacy Pools** or **From Gloam** instead: the note pays in directly, so your wallet never appears.
 3. **Bet** on any open market, **swap** through the hook, or join a **batch**. Each one is a proof made in your browser and sent by the relayer.
-4. **Claim** winnings from **Portfolio**, and **withdraw** to any address, ideally a fresh one.
+4. **Claim** winnings from **Portfolio**, and **withdraw** to any address (ideally a fresh one), or **Withdraw → To Gloam** to land in your own Gloam account and pay privately from there.
 
 Real Sepolia runs with every transaction hash are in [`docs/sepolia-runs.md`](docs/sepolia-runs.md).
 
@@ -47,6 +47,7 @@ Real Sepolia runs with every transaction hash are in [`docs/sepolia-runs.md`](do
  ├─ scan + decrypt notes ───────── reads ──► Anon-RPC mixnet ──► Sepolia RPC
  ├─ Noir proof (bb.js UltraHonk, in browser)
  ├─ Privacy Pools proof (0xbow SDK, Groth16, in browser) ── fund from Privacy Pools
+ ├─ Gloam proofs (Gloam SDK, Groth16, in browser) ── fund from / cash out to Gloam
  └─ wallet txs: deposit, swap through the hook
             │ proof
             ▼
@@ -55,6 +56,7 @@ Real Sepolia runs with every transaction hash are in [`docs/sepolia-runs.md`](do
             ▼
  ┌──────────────────────── Sepolia ─────────────────────────────┐
  │ PrivacyPoolsDepositor ◄── PoolVault.transact (Privacy Pools)  │
+ │ GloamBridge ◄─► Gloam vault (unshield / shieldBound, drops)   │
  │   └─ deposit(received − fee) ─┐                               │
  │ ShieldedPool ◄────────────────┘ Poseidon tree (depth 20)      │
  │   ├─ SpendVerifier / RedeemVerifier (UltraHonk)               │
@@ -92,6 +94,7 @@ Notes are encrypted to your viewing key and posted on chain as ciphertext. Loggi
 | SpendVerifier | [`0xae49c6b47AB8Aa5d82b0b5315cEfC2DC4A758382`](https://sepolia.etherscan.io/address/0xae49c6b47AB8Aa5d82b0b5315cEfC2DC4A758382) |
 | RedeemVerifier | [`0x95Fdb53CE9EFf556BDE64289F1F3CbBcD842aCC0`](https://sepolia.etherscan.io/address/0x95Fdb53CE9EFf556BDE64289F1F3CbBcD842aCC0) |
 | PrivacyPoolsDepositor | [`0x418C46786290eA24890bA77270CB52b37e72783E`](https://sepolia.etherscan.io/address/0x418C46786290eA24890bA77270CB52b37e72783E) |
+| GloamBridge | [`0xe6624fe8Bc767Faa545e78F84115Fd71EEb414a3`](https://sepolia.etherscan.io/address/0xe6624fe8Bc767Faa545e78F84115Fd71EEb414a3) |
 | Relayer EOA | [`0x7deff3a32db3f55d8d571e4f19a57d87ed07c02f`](https://sepolia.etherscan.io/address/0x7deff3a32db3f55d8d571e4f19a57d87ed07c02f) |
 
 - **v4 pool:** ETH/USDC with a dynamic fee and tick spacing 60. Pool id `0xaa8937888c0c0d5ea3e997b19c6c9104502f0c51aa25412a062c8234d31bba1b`, full-range position NFT 41433.
@@ -168,6 +171,31 @@ Users who already hold USDC in [Privacy Pools v2](https://v2.privacypools.com) (
 - **What's public:** that some approved Privacy Pools note paid in, and the amount. See the [threat model](docs/threat-model.md#funding-from-privacy-pools-0xbow) for the trade-offs, including that Privacy Pools reads don't go through Anon-RPC.
 - **How we checked it:** [`docs/privacy-pools-spike.md`](docs/privacy-pools-spike.md) (the live spike), forge tests against a mock vault with PoolVault's rules, relayer end-to-end tests, and the Sepolia runs in [`docs/sepolia-runs.md`](docs/sepolia-runs.md#funding-from-privacy-pools-v2). `npm run pp-e2e -w scripts` reruns it.
 
+## Funding from and cashing out to Gloam
+
+[Gloam](https://gloam.trade) is a shielded pool for private stablecoin payments. QuietOdds connects both ways: **Deposit → From Gloam** and **Withdraw → To Gloam**. One wallet signature opens your Gloam account (Gloam's "wallet notes", the same account as in the Gloam app).
+
+Gloam's unshield proof binds only `[root, nullifier, asset, amount, to]`, so [`GloamBridge`](contracts/src/GloamBridge.sol) pays through **drops**: one-time CREATE2 addresses whose salt is the hash of where the money must go next.
+
+```
+ From Gloam (one relayed transaction):
+   GloamBridge.fundFromGloam
+     ├─ Gloam vault.unshield(note → drop)       drop = CREATE2(salt = hash(new note, relayer, fee))
+     ├─ deploy the drop → it hands its USDC to the bridge
+     ├─ fee → relayer
+     └─ ShieldedPool.deposit(amount, precommitment, ciphertext) → new private note
+
+ To Gloam (two relayed transactions):
+   1. ShieldedPool.spend: private withdraw → drop     drop = CREATE2(salt = hash(Gloam note, relayer, fee))
+   2. GloamBridge.cashOutToGloam: collect the drop → Gloam vault.shieldBound(new note)
+      + the note, sealed to your Gloam address, posted on Gloam's payment board → your Gloam app finds it
+```
+
+- **Nobody can redirect it.** Whoever pays into a drop and whoever collects it, only the destination in its salt can receive the money. Copying an unshield proof only moves the money to the drop.
+- **What's public:** that a Gloam note of that size cashed out into QuietOdds, or that QuietOdds paid that amount into Gloam. Hidden: which notes, your wallet, and whose accounts.
+- **Fees:** Gloam keeps its cash-out fee (0.25% on Sepolia); our relayer charges its usual small fee per step.
+- **How we checked it:** [`docs/gloam-spike.md`](docs/gloam-spike.md), forge tests against a mock vault with Gloam's rules, relayer end-to-end tests, the browser test [`scripts/gloam-ui-smoke.ts`](scripts/gloam-ui-smoke.ts), and a full shield → fund → bet → withdraw → re-shield run on Sepolia ([`docs/sepolia-runs.md`](docs/sepolia-runs.md#gloam)).
+
 ## Anon-RPC
 
 Every read the app makes goes through the EF's Anon-RPC:
@@ -187,6 +215,7 @@ What is **not** covered, honestly:
   - The optional Coinbase candle chart, labelled in the UI.
   - Our relayer. It sees the proof, not your IP's history.
   - The "From Privacy Pools" tab: the 0xbow SDK takes an RPC URL, not a transport, so its reads and its ASP requests go direct.
+  - The Gloam tabs read Gloam's newer blocks through Anon-RPC and its history from a cached, root-checked snapshot (`/api/gloam-snapshot`); the Gloam SDK fetches its proving keys from gloam.trade.
   - The Uniswap API proxy, which is server-side.
 - **Fallback:** after 3 failed mixnet requests in a row, reads go direct while the worker reconnects (backoff from 15s to 120s). The chip says "Reconnecting · direct reads" while that happens.
 
@@ -256,7 +285,6 @@ Toolchain: Node 24, Foundry, Nargo 1.0.0-beta.25 with bb, Bun (for CRE) and Lean
 
 ## Roadmap
 
-- **Fund from and cash out to Gloam,** a private stablecoin payments pool, alongside Privacy Pools.
 - **Hardening for real funds:** deposit caps, a pause that never blocks exits, a self-submit fallback when the relayer is down, and two-input join-splits.
 - **Trustless results:** CRE on the Chainlink DON, two data sources per market and a dispute window.
 - **Full redesign**, then an audit and a capped mainnet launch.
@@ -274,4 +302,4 @@ QuietOdds started at ETHGlobal Mumbai 2026 (v0.2). It is now developed as a stan
 
 ## License
 
-MIT. The "From Privacy Pools" tab uses 0xbow's MIT-licensed `@0xbow/privacy-pools-v2-sdk`, which depends on `snarkjs` and `circomlibjs` (GPL-3.0). The app loads it only when you open that tab, as a separate chunk.
+MIT. The "From Privacy Pools" and Gloam tabs use MIT-licensed SDKs (`@0xbow/privacy-pools-v2-sdk`, `@gloamtrade/sdk`) that depend on `snarkjs` and `circomlibjs` (GPL-3.0). The app loads them only when you open those tabs, as separate chunks.

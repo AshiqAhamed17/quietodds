@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-25T03:00:20.781Z",
-  "commit": "30e0deb0011adc75ff2b88f3291d08f8ab135f9d",
+  "generatedAt": "2026-12-25T12:05:57.452Z",
+  "commit": "8d92179bad7608e78edac9a82283a3d19a789672",
   "tools": {
     "nargo": "1.0.0-beta.25",
     "forge": "1.7.1",
@@ -9,7 +9,7 @@
   },
   "lean": {
     "ok": true,
-    "seconds": 7.7,
+    "seconds": 6.6,
     "jobs": 9054,
     "sorries": 0,
     "customAxioms": 0,
@@ -105,7 +105,7 @@
   },
   "noir": {
     "ok": true,
-    "seconds": 1.3,
+    "seconds": 1.2,
     "suites": [
       {
         "name": "quietodds",
@@ -273,7 +273,7 @@
   },
   "forge": {
     "ok": true,
-    "seconds": 5.5,
+    "seconds": 8.3,
     "suites": [
       {
         "name": "BatchSwapperTest",
@@ -444,6 +444,62 @@
           },
           {
             "name": "test_staticFeePoolIsUnchanged",
+            "pass": true,
+            "kind": "unit"
+          }
+        ]
+      },
+      {
+        "name": "GloamBridgeTest",
+        "file": "test/GloamBridge.t.sol",
+        "tests": [
+          {
+            "name": "test_BadShieldProofLeavesTheMoneyAtTheDrop",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_CantRedirectAnotherUsersDrop",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_CashesOutIntoAGloamNote",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_DropAddressIsWhereTheDropDeploys",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_DropCollectsOnce",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_FrontRunUnshieldStillFundsTheUser",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_FundsAPrivateNoteFromAGloamNote",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_SelfSubmitPaysTheCaller",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_ShortPayoutUndoesTheUnshield",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_SurplusGoesToTheRelayer",
             "pass": true,
             "kind": "unit"
           }
@@ -1001,9 +1057,9 @@
         ]
       }
     ],
-    "passed": 126,
+    "passed": 136,
     "failed": 0,
-    "total": 126
+    "total": 136
   },
   "cre": {
     "ok": true,

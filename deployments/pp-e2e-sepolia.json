@@ -12,6 +12,16 @@
       "step": "Privacy Pools deposit 2 USDC (public)",
       "tx": "0x4ea1cf1490af517a116abaa4335baa1cf9fe13b6ac118207d8affadda76839cd",
       "gasUsed": "962574"
+    },
+    {
+      "step": "fund 1.5 USDC from Privacy Pools into QuietOdds (relayed, fee 0.05 USDC)",
+      "tx": "0x7f942066229a3d63b7216f61c4e3f2161c0d2cbdcb82e0d21cb54bb39fd49d86",
+      "gasUsed": "2263342"
+    },
+    {
+      "step": "private bet 0.2 USDC on market 42, side 0 (relayed)",
+      "tx": "0x2ed7bd0f27c01764ad351cb83afda44a7d222ecf1ee0b0916e37db14d26132c5",
+      "gasUsed": "5619668"
     }
   ]
 }

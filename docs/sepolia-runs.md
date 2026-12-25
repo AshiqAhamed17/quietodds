@@ -46,6 +46,9 @@ Run with `scripts/pp-e2e.ts`, `scripts/pp-spike/` and `scripts/pp-ui-smoke.ts` (
 | Spike: a Privacy Pools `transact` with our own processor and `data`, paying out 1 USDC (1.26M gas) | [0xd392…417e](https://sepolia.etherscan.io/tx/0xd392dc3a408708a51b1a7335e441e0eb8ad1ba2b86e11967e544d4da0e71417e) |
 | From the deposit page in a browser: 0.95 USDC from Privacy Pools → 0.9 USDC private note + 0.05 relayer fee, through `PrivacyPoolsDepositor` (2.29M gas, proved in the browser in ~40 s) | [0x3324…6062](https://sepolia.etherscan.io/tx/0x3324a9dd83f637610c94b434212be5e31a0cb72ee0fceb86c1f7d4a74fb76062) |
 | Private bet of 0.2 USDC on market #42 from that balance (relayed) | [0x903d…634a](https://sepolia.etherscan.io/tx/0x903d764ddb633529ee42a4247cb738c654c0b4b7a35c4ecbb5b624acbd98634a) |
+| `pp-e2e run 1.5` through the live relayer: a second Privacy Pools deposit of 2 USDC (public) | [0x4ea1…39cd](https://sepolia.etherscan.io/tx/0x4ea1cf1490af517a116abaa4335baa1cf9fe13b6ac118207d8affadda76839cd) |
+| …once approved: 1.55 USDC from it → a 1.5 USDC private note + 0.05 relayer fee (proved in 17 s in Node, 2.26M gas) | [0x7f94…9d86](https://sepolia.etherscan.io/tx/0x7f942066229a3d63b7216f61c4e3f2161c0d2cbdcb82e0d21cb54bb39fd49d86) |
+| …and a 0.2 USDC private bet from that new note (relayed) | [0x2ed7…32c5](https://sepolia.etherscan.io/tx/0x2ed7bd0f27c01764ad351cb83afda44a7d222ecf1ee0b0916e37db14d26132c5) |
 
 ## Typical Sepolia gas
 

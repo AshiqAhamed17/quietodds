@@ -14,7 +14,7 @@ const serif = Playfair_Display({
 const sans = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://quietodds.vercel.app";
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://quietodds.ashq.xyz";
 const DESCRIPTION =
   "Private prediction markets on Ethereum. Bet, swap and claim with zero-knowledge proofs, so nobody sees your bet.";
 

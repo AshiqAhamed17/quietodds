@@ -6,10 +6,10 @@
 
 **Private prediction markets on Ethereum.** The odds are public. Who's betting isn't.
 
-> **Status: public beta on Sepolia testnet.** No real funds. Not audited yet. Formally verified where it matters most: see the [security page](https://quietodds.vercel.app/verified).
+> **Status: public beta on Sepolia testnet.** No real funds. Not audited yet. Formally verified where it matters most: see the [security page](https://quietodds.ashq.xyz/verified).
 
-- **App:** https://quietodds.vercel.app
-- **Security and verification:** https://quietodds.vercel.app/verified
+- **App:** https://quietodds.ashq.xyz
+- **Security and verification:** https://quietodds.ashq.xyz/verified
 - **Threat model:** [`docs/threat-model.md`](docs/threat-model.md)
 - **Relayer status:** https://quietodds-relayer.vercel.app/health
 
@@ -30,7 +30,7 @@ Markets settle through a **Chainlink CRE** workflow (ESPN for sports and F1, Cha
 
 You need a browser wallet with a little Sepolia ETH, plus test USDC from the [Circle faucet](https://faucet.circle.com).
 
-1. Open https://quietodds.vercel.app and connect your wallet. Unlocking signs one message to derive your private keys. They stay in your browser's memory.
+1. Open https://quietodds.ashq.xyz and connect your wallet. Unlocking signs one message to derive your private keys. They stay in your browser's memory.
 2. **Deposit** at least 1.05 USDC. This is the only public step. If you already hold USDC in [Privacy Pools](https://v2.privacypools.com), use **Deposit → From Privacy Pools** instead: an approved Privacy Pools note pays in directly, so your wallet never appears.
 3. **Bet** on any open market, **swap** through the hook, or join a **batch**. Each one is a proof made in your browser and sent by the relayer.
 4. **Claim** winnings from **Portfolio**, and **withdraw** to any address, ideally a fresh one.
@@ -42,7 +42,7 @@ Real Sepolia runs with every transaction hash are in [`docs/sepolia-runs.md`](do
 ## Architecture
 
 ```
- Browser (Next.js, quietodds.vercel.app)
+ Browser (Next.js, quietodds.ashq.xyz)
  ├─ keys from a wallet signature or passkey (never leave memory)
  ├─ scan + decrypt notes ───────── reads ──► Anon-RPC mixnet ──► Sepolia RPC
  ├─ Noir proof (bb.js UltraHonk, in browser)

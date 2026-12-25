@@ -12,7 +12,7 @@ body:
     attributes:
       label: Where is the problem?
       options:
-        - App (quietodds.vercel.app)
+        - App (quietodds.ashq.xyz)
         - Relayer
         - Contracts
         - Circuits

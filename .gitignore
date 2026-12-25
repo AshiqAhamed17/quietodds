@@ -38,3 +38,4 @@ lean/.lake/
 scripts/pp-spike/.pp-state/
 scripts/.pp-ui-smoke.png
 scripts/gloam-spike/.gloam-state/
+scripts/.gloam-ui-smoke.png

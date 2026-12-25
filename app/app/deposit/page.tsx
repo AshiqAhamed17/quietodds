@@ -13,6 +13,8 @@ import { relayedSpend } from "@/lib/private";
 import { nextShieldNote } from "@/lib/funding";
 import { AmountInput, TokenPicker } from "@/components/Token";
 import { PrivacyPoolsFund } from "@/components/PrivacyPoolsFund";
+import { GloamFund } from "@/components/GloamFund";
+import { GloamCashOut } from "@/components/GloamCashOut";
 
 const ASSETS = [
   { id: ASSET.USDC, label: "USDC", decimals: 6, token: DEPLOYMENT.usdc },
@@ -49,6 +51,7 @@ export default function DepositPage() {
 const SOURCES = [
   { id: "wallet", label: "From wallet" },
   { id: "privacyPools", label: "From Privacy Pools" },
+  { id: "gloam", label: "From Gloam" },
 ] as const;
 
 function Deposit() {
@@ -63,7 +66,7 @@ function Deposit() {
           </button>
         ))}
       </div>
-      {source === "wallet" ? <WalletDeposit /> : <PrivacyPoolsFund />}
+      {source === "wallet" ? <WalletDeposit /> : source === "privacyPools" ? <PrivacyPoolsFund /> : <GloamFund />}
     </section>
   );
 }
@@ -154,7 +157,29 @@ function WalletDeposit() {
   );
 }
 
+const DESTINATIONS = [
+  { id: "address", label: "To an address" },
+  { id: "gloam", label: "To Gloam" },
+] as const;
+
 function Withdraw() {
+  const [dest, setDest] = useState<(typeof DESTINATIONS)[number]["id"]>("address");
+  return (
+    <section className="panel" id="withdraw">
+      <h2>Withdraw privately</h2>
+      <div className="chart-toggle" role="tablist" aria-label="Withdraw to">
+        {DESTINATIONS.map((d) => (
+          <button key={d.id} role="tab" aria-selected={dest === d.id} className={dest === d.id ? "on" : ""} onClick={() => setDest(d.id)}>
+            {d.label}
+          </button>
+        ))}
+      </div>
+      {dest === "address" ? <AddressWithdraw /> : <GloamCashOut />}
+    </section>
+  );
+}
+
+function AddressWithdraw() {
   const acct = usePrivateAccount();
   const [asset, setAsset] = useState(0);
   const [amount, setAmount] = useState("");
@@ -176,31 +201,28 @@ function Withdraw() {
     });
 
   return (
-    <section className="panel" id="withdraw">
-      <h2>Withdraw privately</h2>
-      <div className="form">
-        <TokenPicker
-          options={ASSETS.map((x) => ({ symbol: x.label, detail: `private ${fmt(x.id === ASSET.USDC ? acct.balances.usdc : acct.balances.weth, x.decimals)}` }))}
-          value={a.label}
-          onChange={(sym) => setAsset(ASSETS.findIndex((x) => x.label === sym))}
-        />
-        <label>
-          Amount (leave empty for your whole biggest note)
-          <AmountInput symbol={a.label} value={amount} placeholder="max" onChange={setAmount} />
-        </label>
-        <label>
-          To address (use a fresh one)
-          <input value={to} placeholder="0x…" onChange={(e) => setTo(e.target.value.trim())} />
-        </label>
-        <button className="btn primary" onClick={() => void withdraw()} disabled={state.busy}>
-          {state.busy ? "Working…" : `Withdraw ${a.label}`}
-        </button>
-        <p className="hint">
-          The relayer sends it, so your depositing wallet never appears. The recipient and fee are bound into the proof: the
-          relayer can&apos;t redirect the funds.
-        </p>
-        <ActionStatus state={state} />
-      </div>
-    </section>
+    <div className="form">
+      <TokenPicker
+        options={ASSETS.map((x) => ({ symbol: x.label, detail: `private ${fmt(x.id === ASSET.USDC ? acct.balances.usdc : acct.balances.weth, x.decimals)}` }))}
+        value={a.label}
+        onChange={(sym) => setAsset(ASSETS.findIndex((x) => x.label === sym))}
+      />
+      <label>
+        Amount (leave empty for your whole biggest note)
+        <AmountInput symbol={a.label} value={amount} placeholder="max" onChange={setAmount} />
+      </label>
+      <label>
+        To address (use a fresh one)
+        <input value={to} placeholder="0x…" onChange={(e) => setTo(e.target.value.trim())} />
+      </label>
+      <button className="btn primary" onClick={() => void withdraw()} disabled={state.busy}>
+        {state.busy ? "Working…" : `Withdraw ${a.label}`}
+      </button>
+      <p className="hint">
+        The relayer sends it, so your depositing wallet never appears. The recipient and fee are bound into the proof: the
+        relayer can&apos;t redirect the funds.
+      </p>
+      <ActionStatus state={state} />
+    </div>
   );
 }

@@ -115,11 +115,8 @@ export function createRelayer(d: RelayerDeps) {
     if (cached && Date.now() - cached.at < QUOTE_TTL_MS) return cached;
     const [price, usd] = await Promise.all([gasPrice(), ethUsd8()]);
     const wei = (gas: bigint) => (gas * price * d.fees.marginBps) / 10_000n;
-    const usdc = (gas: bigint) => {
-      const v = (wei(gas) * usd) / 10n ** 20n; // wei * $/ETH(8dp) -> USDC(6dp)
-      return v > d.fees.minUsdc ? v : d.fees.minUsdc;
-    };
-    const weth = (gas: bigint) => (wei(gas) > d.fees.minWeth ? wei(gas) : d.fees.minWeth);
+    const usdc = (gas: bigint) => clamp((wei(gas) * usd) / 10n ** 20n, d.fees.minUsdc, d.fees.maxUsdc); // wei * $/ETH(8dp) -> USDC(6dp)
+    const weth = (gas: bigint) => clamp(wei(gas), d.fees.minWeth, d.fees.maxWeth);
     const raw = {
       withdrawUsdc: usdc(d.fees.spendGas),
       withdrawWeth: weth(d.fees.spendGas),
@@ -339,6 +336,12 @@ export function createRelayer(d: RelayerDeps) {
 }
 
 export type Relayer = ReturnType<typeof createRelayer>;
+
+/** The gas cost, raised to the floor and, if there is one, lowered to the cap. */
+function clamp(v: bigint, min: bigint, max?: bigint): bigint {
+  if (v < min) return min;
+  return max !== undefined && v > max ? max : v;
+}
 
 function toRelayError(e: unknown): RelayError {
   if (e instanceof RelayError) return e;

@@ -37,7 +37,14 @@ npm test             # anvil + DeployLocal + full deposit/bet/redeem/withdraw + 
 ```
 
 Optional env: `PORT` (8787), `CORS_ORIGIN` (*), `RELAYER_RPC_URL`,
-`RELAYER_SPEND_GAS`, `RELAYER_REDEEM_GAS`, `RELAYER_PP_FUND_GAS`, `RELAYER_MIN_FEE_USDC`.
+`RELAYER_SPEND_GAS`, `RELAYER_REDEEM_GAS`, `RELAYER_PP_FUND_GAS`, `RELAYER_MIN_FEE_USDC`,
+`RELAYER_MAX_FEE_USDC`, `RELAYER_MAX_FEE_WETH`.
+
+Fees follow gas cost between a floor (0.05 USDC) and an optional cap. On Sepolia
+the cap is on by default at 0.10 USDC / 0.00005 WETH per call: testnet gas is
+free, so the relayer pays the rest during a gas spike. Set a cap to `none` to
+turn it off. Keep the relayer topped up with Sepolia ETH: with the cap on,
+`GET /health` balance is what limits how many calls it can send.
 
 ## Deploy (Vercel)
 

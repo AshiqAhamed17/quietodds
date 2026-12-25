@@ -31,6 +31,12 @@ export interface FeePolicy {
   /** Floors, so a near-zero gas price still covers the relayer's time. */
   minUsdc: bigint;
   minWeth: bigint;
+  /**
+   * Caps, so a gas spike doesn't price users out. Above the cap the relayer
+   * pays the difference. On by default on testnet only, where its gas is free.
+   */
+  maxUsdc?: bigint;
+  maxWeth?: bigint;
   ethUsdFallback: bigint; // whole dollars
   /** Accept fees down to this share of the current quote (gas moves). */
   toleranceBps: bigint;
@@ -51,6 +57,10 @@ export const defaultFees: FeePolicy = {
 };
 
 const big = (v: string | undefined, d: bigint) => (v ? BigInt(v) : d);
+/** Sepolia ETH is free: cap fees at 0.10 USDC / 0.00005 WETH unless told otherwise. */
+const TESTNET_CAP = { usdc: 100_000n, weth: 50_000_000_000_000n };
+/** "none" turns a cap off; unset keeps the network's default. */
+const cap = (v: string | undefined, d: bigint | undefined) => (v === "none" ? undefined : v ? BigInt(v) : d);
 
 export function loadConfig(env = process.env): Config {
   if (existsSync(ROOT_ENV) && env === process.env) process.loadEnvFile(ROOT_ENV);
@@ -58,6 +68,7 @@ export function loadConfig(env = process.env): Config {
   if (!privateKey) throw new Error("RELAYER_PRIVATE_KEY is not set");
   const rpcUrl = env.RELAYER_RPC_URL ?? env.SEPOLIA_RPC_URL;
   if (!rpcUrl) throw new Error("SEPOLIA_RPC_URL is not set");
+  const testnet = sepoliaDeployment.chainId === 11155111;
   return {
     rpcUrl,
     privateKey,
@@ -74,6 +85,8 @@ export function loadConfig(env = process.env): Config {
       redeemGas: big(env.RELAYER_REDEEM_GAS, defaultFees.redeemGas),
       ppFundGas: big(env.RELAYER_PP_FUND_GAS, defaultFees.ppFundGas),
       minUsdc: big(env.RELAYER_MIN_FEE_USDC, defaultFees.minUsdc),
+      maxUsdc: cap(env.RELAYER_MAX_FEE_USDC, testnet ? TESTNET_CAP.usdc : undefined),
+      maxWeth: cap(env.RELAYER_MAX_FEE_WETH, testnet ? TESTNET_CAP.weth : undefined),
     },
   };
 }

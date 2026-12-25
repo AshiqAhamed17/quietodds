@@ -42,7 +42,8 @@ const artifact = (name: string) => {
   const a = JSON.parse(readFileSync(`${CONTRACTS}/out/${name}.sol/${name}.json`, "utf8"));
   return { abi: a.abi, bytecode: a.bytecode.object as Hex };
 };
-const mockVault = artifact("MockPoolVault");
+// Read after they're compiled in beforeAll (CI starts with no contracts/out).
+let mockVault: ReturnType<typeof artifact>;
 
 let anvil: ChildProcess;
 let prover: Prover;
@@ -84,8 +85,11 @@ beforeAll(async () => {
     stdio: "ignore",
     env: { ...process.env, DEPLOYER_PRIVATE_KEY: DEPLOYER_KEY },
   });
+  // `forge script` compiles only what DeployLocal needs.
+  execFileSync("forge", ["build", "src/PrivacyPoolsDepositor.sol", "test/mocks/MockPoolVault.sol"], { cwd: CONTRACTS, stdio: "ignore" });
   await testClient.setBalance({ address: RELAYER, value: 10n ** 20n });
   dep = JSON.parse(readFileSync(DEPLOYMENT, "utf8"));
+  mockVault = artifact("MockPoolVault");
   vault = await deploy(mockVault.abi, mockVault.bytecode, []);
   const d = artifact("PrivacyPoolsDepositor");
   depositor = await deploy(d.abi, d.bytecode, [vault, dep.ShieldedPool]);

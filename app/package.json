@@ -12,6 +12,7 @@
     "@0xbow/privacy-pools-v2-sdk": "1.1.0",
     "@anon-rpc/browser-harness": "^0.4.0",
     "@aztec/bb.js": "5.1.0",
+    "@gloamtrade/sdk": "0.18.0",
     "@noir-lang/noir_js": "1.0.0-beta.25",
     "@quietodds/lib": "0.1.0",
     "@react-three/drei": "^10.7.8",

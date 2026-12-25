@@ -1,7 +1,7 @@
 // Client for the relayer's HTTP API. Bigints travel as decimal strings.
 import type { Hex } from "viem";
 import type { RedeemArgs, RedeemPlan, SpendArgs, SpendPlan } from "./witness.ts";
-import type { PpNoteData, PpTransactProof } from "./funding.ts";
+import type { GloamIntoGloam, GloamIntoQuietOdds, GloamUnshield, PpNoteData, PpTransactProof } from "./funding.ts";
 
 export interface RelayResult {
   txHash: Hex;
@@ -22,6 +22,9 @@ export interface RelayQuote {
     redeem: { usdc: string; weth: string };
     /** Missing on relayers older than /pp-fund. */
     ppFund?: { usdc: string };
+    /** Missing on relayers older than the Gloam routes. */
+    gloamFund?: { usdc: string };
+    gloamCashOut?: { usdc: string };
   };
 }
 
@@ -55,6 +58,27 @@ export const ppFundBody = (proof: PpTransactProof, data: Hex, noteData: readonly
   noteData: noteData.map((n) => ({ hint: n.hint, data: n.data })),
 });
 
+/** POST /gloam-fund body: a Gloam unshield to the drop for `into`. */
+export const gloamFundBody = (unshield: GloamUnshield, into: GloamIntoQuietOdds) => ({
+  unshield: strings(unshield),
+  into: strings(into),
+});
+
+/**
+ * POST /gloam-cashout body. `ticket` is the new Gloam note sealed to the user's
+ * Gloam address (gloam2t.…), posted on Gloam's payment board after the shield.
+ */
+export const gloamCashOutBody = (into: GloamIntoGloam, shieldProof: Hex, ticket: string) => ({
+  into: strings(into),
+  shieldProof,
+  ticket,
+});
+
+export interface GloamCashOutResult extends RelayResult {
+  /** The payment-board post; missing if it failed (the ticket can still be handed over). */
+  memoTxHash?: Hex;
+}
+
 export class RelayerHttpError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -80,4 +104,7 @@ export const relayerApi = (baseUrl: string, fetchFn: typeof fetch = fetch) => ({
   spend: (body: ReturnType<typeof spendBody>) => call<RelayResult>(`${baseUrl}/spend`, post(body), fetchFn),
   redeem: (body: ReturnType<typeof redeemBody>) => call<RelayResult>(`${baseUrl}/redeem`, post(body), fetchFn),
   ppFund: (body: ReturnType<typeof ppFundBody>) => call<RelayResult>(`${baseUrl}/pp-fund`, post(body), fetchFn),
+  gloamFund: (body: ReturnType<typeof gloamFundBody>) => call<RelayResult>(`${baseUrl}/gloam-fund`, post(body), fetchFn),
+  gloamCashOut: (body: ReturnType<typeof gloamCashOutBody>) =>
+    call<GloamCashOutResult>(`${baseUrl}/gloam-cashout`, post(body), fetchFn),
 });

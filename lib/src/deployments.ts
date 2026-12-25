@@ -4,6 +4,7 @@ import core from "../../deployments/quietodds-sepolia.json" with { type: "json" 
 import hook from "../../deployments/hook-sepolia.json" with { type: "json" };
 import board from "../../deployments/board-sepolia.json" with { type: "json" };
 import privacyPools from "../../deployments/privacy-pools-sepolia.json" with { type: "json" };
+import gloam from "../../deployments/gloam-sepolia.json" with { type: "json" };
 
 export interface Deployment {
   chainId: number;
@@ -24,6 +25,8 @@ export interface Deployment {
   hiddenMarkets: readonly bigint[];
   /** Funding from Privacy Pools v2: their PoolVault and our processor for it. */
   privacyPools: { poolVault: Address; depositor: Address };
+  /** Funding from and cashing out to Gloam: its vault and payment board, and our bridge. */
+  gloam: { vault: Address; vaultDeployBlock: bigint; board: Address; bridge: Address };
 }
 
 export interface PoolKey {
@@ -52,5 +55,11 @@ export const sepolia: Deployment = {
   privacyPools: {
     poolVault: privacyPools.PoolVault as Address,
     depositor: privacyPools.PrivacyPoolsDepositor as Address,
+  },
+  gloam: {
+    vault: gloam.GloamVault as Address,
+    vaultDeployBlock: BigInt(gloam.GloamVaultDeployBlock),
+    board: gloam.PayMemoBoard as Address,
+    bridge: gloam.GloamBridge as Address,
   },
 };

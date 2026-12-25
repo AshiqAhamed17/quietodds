@@ -46,6 +46,17 @@ const ppFundSchema = z.object({
   noteData: z.array(z.object({ hint: bytes32, data: hex })).max(8),
 });
 
+const gloamFundSchema = z.object({
+  unshield: z.object({ proof: hex, root: bytes32, nullifier: bytes32, amount: uint }),
+  into: z.object({ amount: uint, precommitment: uint, ciphertext: hex, relayer: address, fee: uint }),
+});
+
+const gloamCashOutSchema = z.object({
+  into: z.object({ amount: uint, commitment: bytes32, relayer: address, fee: uint }),
+  shieldProof: hex,
+  ticket: z.string().max(16_384),
+});
+
 const issueText = (i?: z.core.$ZodIssue) => (i ? `${i.path.join(".") || "body"}: ${i.message}` : "invalid");
 
 /**
@@ -77,7 +88,7 @@ export function createApp(relayer: Relayer, opts: { corsOrigin?: string; submitL
     c.json({
       service: "QuietOdds relayer",
       relayer: relayer.address,
-      routes: ["GET /health", "GET /fee-quote", "POST /spend", "POST /redeem", "POST /pp-fund"],
+      routes: ["GET /health", "GET /fee-quote", "POST /spend", "POST /redeem", "POST /pp-fund", "POST /gloam-fund", "POST /gloam-cashout"],
       source: "https://github.com/AshiqAhamed17/quietodds/tree/main/relayer",
     }),
   );
@@ -100,6 +111,18 @@ export function createApp(relayer: Relayer, opts: { corsOrigin?: string; submitL
     const parsed = ppFundSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: `bad request: ${issueText(parsed.error.issues[0])}` }, 400);
     return c.json(await relayer.ppFund(parsed.data));
+  });
+
+  app.post("/gloam-fund", submitLimit, async (c) => {
+    const parsed = gloamFundSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: `bad request: ${issueText(parsed.error.issues[0])}` }, 400);
+    return c.json(await relayer.gloamFund(parsed.data));
+  });
+
+  app.post("/gloam-cashout", submitLimit, async (c) => {
+    const parsed = gloamCashOutSchema.safeParse(await c.req.json().catch(() => null));
+    if (!parsed.success) return c.json({ error: `bad request: ${issueText(parsed.error.issues[0])}` }, 400);
+    return c.json(await relayer.gloamCashOut(parsed.data));
   });
 
   app.onError((e, c) => {

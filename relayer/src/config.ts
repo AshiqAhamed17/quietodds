@@ -13,6 +13,8 @@ export interface Config {
   markets: Address;
   /** PrivacyPoolsDepositor, for POST /pp-fund. */
   ppDepositor?: Address;
+  /** GloamBridge and Gloam's payment board, for the Gloam routes. */
+  gloam?: { bridge: Address; board: Address };
   /** Chainlink ETH/USD, to price gas in USDC. Unset: use `ethUsdFallback`. */
   ethUsdFeed?: Address;
   port: number;
@@ -26,6 +28,10 @@ export interface FeePolicy {
   redeemGas: bigint;
   /** PoolVault.transact (Groth16 + its tree) plus our deposit: 2.29M on Sepolia (docs/sepolia-runs.md). */
   ppFundGas: bigint;
+  /** GloamBridge.fundFromGloam: 1.77M on Sepolia (docs/gloam-spike.md). */
+  gloamFundGas: bigint;
+  /** GloamBridge.cashOutToGloam (1.77M) plus the payment-board post (0.17M). */
+  gloamCashOutGas: bigint;
   /** Multiplier on the gas cost, in basis points (15000 = 1.5x). */
   marginBps: bigint;
   /** Floors, so a near-zero gas price still covers the relayer's time. */
@@ -48,6 +54,8 @@ export const defaultFees: FeePolicy = {
   spendGas: 5_000_000n,
   redeemGas: 4_000_000n,
   ppFundGas: 2_500_000n,
+  gloamFundGas: 2_000_000n,
+  gloamCashOutGas: 2_200_000n,
   marginBps: 15_000n,
   minUsdc: 50_000n, // 0.05 USDC
   minWeth: 20_000_000_000_000n, // 0.00002 WETH
@@ -76,6 +84,7 @@ export function loadConfig(env = process.env): Config {
     pool: sepoliaDeployment.pool,
     markets: sepoliaDeployment.markets,
     ppDepositor: sepoliaDeployment.privacyPools.depositor,
+    gloam: { bridge: sepoliaDeployment.gloam.bridge, board: sepoliaDeployment.gloam.board },
     ethUsdFeed: sepoliaDeployment.ethUsdFeed,
     port: Number(env.PORT ?? 8787),
     corsOrigin: env.CORS_ORIGIN ?? "*",

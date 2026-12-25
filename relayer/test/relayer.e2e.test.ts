@@ -14,7 +14,8 @@ import { privateKeyToAccount } from "viem/accounts";
 import { foundry } from "viem/chains";
 import {
   ASSET, MerkleTree, RelayerHttpError, buildRedeem, buildSpend, deriveNote, encodeFundingData, encryptNote,
-  fetchPoolState, keysFromSpendingKey, marketsAbi, nextNoteIndex, ppFundBody, privacyPoolsDepositorAbi,
+  fetchPoolState, gloamBridgeAbi, gloamCashOutBody, gloamFundBody, keysFromSpendingKey, marketsAbi, nextNoteIndex,
+  ppFundBody, privacyPoolsDepositorAbi,
   redeemBody, relayerApi, scanNotes, shieldedBalance, shieldedPoolAbi, spendBody, spendableNotes,
   unspentPositions, type FundingData, type OwnedNote, type PpNoteData,
 } from "@quietodds/lib";
@@ -50,6 +51,11 @@ let prover: Prover;
 let dep: { ShieldedPool: Address; Markets: Address; USDC: Address; deployBlock: number };
 let vault: Address;
 let depositor: Address;
+let gloamVault: Address;
+let gloamBridge: Address;
+let board: Address;
+let mockGloam: ReturnType<typeof artifact>;
+let mockBoard: ReturnType<typeof artifact>;
 
 const transport = http(RPC);
 const pub = createPublicClient({ chain: foundry, transport });
@@ -86,13 +92,19 @@ beforeAll(async () => {
     env: { ...process.env, DEPLOYER_PRIVATE_KEY: DEPLOYER_KEY },
   });
   // `forge script` compiles only what DeployLocal needs.
-  execFileSync("forge", ["build", "src/PrivacyPoolsDepositor.sol", "test/mocks/MockPoolVault.sol"], { cwd: CONTRACTS, stdio: "ignore" });
+  execFileSync("forge", ["build", "src/PrivacyPoolsDepositor.sol", "src/GloamBridge.sol", "test/mocks/MockPoolVault.sol", "test/mocks/MockGloamVault.sol", "test/mocks/MockPayMemo.sol"], { cwd: CONTRACTS, stdio: "ignore" });
   await testClient.setBalance({ address: RELAYER, value: 10n ** 20n });
   dep = JSON.parse(readFileSync(DEPLOYMENT, "utf8"));
   mockVault = artifact("MockPoolVault");
   vault = await deploy(mockVault.abi, mockVault.bytecode, []);
   const d = artifact("PrivacyPoolsDepositor");
   depositor = await deploy(d.abi, d.bytecode, [vault, dep.ShieldedPool]);
+  mockGloam = artifact("MockGloamVault");
+  mockBoard = artifact("MockPayMemo");
+  gloamVault = await deploy(mockGloam.abi, mockGloam.bytecode, [dep.USDC]);
+  board = await deploy(mockBoard.abi, mockBoard.bytecode, []);
+  const b = artifact("GloamBridge");
+  gloamBridge = await deploy(b.abi, b.bytecode, [gloamVault, dep.ShieldedPool]);
   prover = await Prover.create();
   const relayer = createRelayer({
     publicClient: pub as never,
@@ -101,7 +113,8 @@ beforeAll(async () => {
     pool: dep.ShieldedPool,
     markets: dep.Markets,
     ppDepositor: depositor,
-    fees: { ...defaultFees, spendGas: 1n, redeemGas: 1n, ppFundGas: 1n }, // fee = the 0.05 USDC floor
+    gloam: { bridge: gloamBridge, board },
+    fees: { ...defaultFees, spendGas: 1n, redeemGas: 1n, ppFundGas: 1n, gloamFundGas: 1n, gloamCashOutGas: 1n }, // fee = the 0.05 USDC floor
     log: () => {},
   });
   const app = createApp(relayer);
@@ -276,5 +289,68 @@ describe("funding from Privacy Pools", () => {
       ],
     });
     expect((await pub.waitForTransactionReceipt({ hash })).status).toBe("success");
+  }, 60_000);
+});
+
+describe("Gloam", () => {
+  const ROOT = `0x${"01".padStart(64, "0")}` as Hex;
+  const NULLIFIER = `0x${"02".padStart(64, "0")}` as Hex;
+  const NOTE = 10_000_000n; // the Gloam note: 10 USDC, Gloam keeps 0.25% on the way out
+
+  async function into(fee = 50_000n, relayer: Address = RELAYER) {
+    const { notes } = await wallet();
+    const index = nextNoteIndex(notes);
+    const amount = NOTE - (NOTE * 25n) / 10_000n - fee;
+    const ciphertext = await encryptNote(keys.viewingKey, { kind: "balance", index, asset: ASSET.USDC, amount });
+    return { amount, precommitment: deriveNote(keys, index).precommitment, ciphertext, relayer, fee };
+  }
+  const read = (functionName: string, args: unknown[]) =>
+    pub.readContract({ address: gloamBridge, abi: gloamBridgeAbi, functionName, args } as never) as Promise<never>;
+  async function unshieldTo(p: Awaited<ReturnType<typeof into>>) {
+    const drop = (await read("dropAddress", [await read("saltIntoQuietOdds", [p])])) as Address;
+    const proof = (await pub.readContract({
+      address: gloamVault, abi: mockGloam.abi, functionName: "unshieldProof", args: [ROOT, NULLIFIER, dep.USDC, NOTE, drop],
+    })) as Hex;
+    return { proof, root: ROOT, nullifier: NULLIFIER, amount: NOTE };
+  }
+
+  it("quotes Gloam fees and funds a private note from a Gloam note", async () => {
+    const q = await api.quote();
+    expect(q.fees.gloamFund?.usdc).toBe("50000");
+    expect(q.fees.gloamCashOut?.usdc).toBe("50000");
+    await deployer.writeContract({ address: dep.USDC, abi: tokenAbi, functionName: "mint", args: [gloamVault, 100_000_000n] });
+    await deployer.writeContract({ address: gloamVault, abi: mockGloam.abi, functionName: "setFeeBps", args: [25n] } as never);
+    const before = { balance: shieldedBalance((await wallet()).notes, ASSET.USDC), relayer: await usdcOf(RELAYER) };
+
+    const p = await into();
+    const res = await api.gloamFund(gloamFundBody(await unshieldTo(p), p));
+    expect(res.status).toBe("success");
+    expect(shieldedBalance((await wallet()).notes, ASSET.USDC)).toBe(before.balance + p.amount);
+    expect(await usdcOf(RELAYER)).toBe(before.relayer + 50_000n);
+    expect(await usdcOf(gloamBridge)).toBe(0n);
+  }, 60_000);
+
+  it("refuses a Gloam fund for another relayer or below the fee", async () => {
+    const other = await into(50_000n, user.account.address);
+    await expect(api.gloamFund(gloamFundBody(await unshieldTo(other), other))).rejects.toMatchObject({ status: 400 });
+    const cheap = await into(1n);
+    await expect(api.gloamFund(gloamFundBody(await unshieldTo(cheap), cheap))).rejects.toMatchObject({ status: 400, message: expect.stringContaining("fee too low") });
+  }, 60_000);
+
+  it("cashes a drop out into a Gloam note and posts its ticket", async () => {
+    const p = { amount: 5_000_000n, commitment: `0x${"77".padStart(64, "0")}` as Hex, relayer: RELAYER, fee: 50_000n };
+    const drop = (await read("dropAddress", [await read("saltIntoGloam", [p])])) as Address;
+    // What a QuietOdds withdraw to the drop pays.
+    await deployer.writeContract({ address: dep.USDC, abi: tokenAbi, functionName: "mint", args: [drop, p.amount + p.fee] });
+    const shieldProof = (await pub.readContract({
+      address: gloamVault, abi: mockGloam.abi, functionName: "shieldProof", args: [p.commitment, p.amount, dep.USDC],
+    })) as Hex;
+
+    await expect(api.gloamCashOut(gloamCashOutBody(p, shieldProof, "not-a-ticket"))).rejects.toMatchObject({ status: 400 });
+    const res = await api.gloamCashOut(gloamCashOutBody(p, shieldProof, "gloam2t.sealed-ticket"));
+    expect(res.status).toBe("success");
+    expect(res.memoTxHash).toBeDefined();
+    expect(await pub.readContract({ address: gloamVault, abi: mockGloam.abi, functionName: "shielded", args: [p.commitment] })).toBe(p.amount);
+    expect(await pub.readContract({ address: board, abi: mockBoard.abi, functionName: "count" })).toBe(1n);
   }, 60_000);
 });

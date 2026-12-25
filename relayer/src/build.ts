@@ -23,6 +23,7 @@ export async function buildApp(cfg: Config) {
     pool: cfg.pool,
     markets: cfg.markets,
     ppDepositor: cfg.ppDepositor,
+    gloam: cfg.gloam,
     ethUsdFeed: cfg.ethUsdFeed,
     fees: cfg.fees,
   });

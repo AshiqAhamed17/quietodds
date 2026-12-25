@@ -29,6 +29,31 @@ export interface PpNoteData {
   data: Hex;
 }
 
+/** GloamBridge.IntoQuietOdds: the new QuietOdds note a Gloam note pays for. */
+export interface GloamIntoQuietOdds {
+  amount: bigint;
+  precommitment: bigint;
+  ciphertext: Hex;
+  relayer: Address;
+  fee: bigint;
+}
+
+/** GloamBridge.IntoGloam: the new Gloam note a QuietOdds withdraw pays for. */
+export interface GloamIntoGloam {
+  amount: bigint;
+  commitment: Hex;
+  relayer: Address;
+  fee: bigint;
+}
+
+/** GloamBridge.Unshield: a Gloam unshield of a whole note to the drop. */
+export interface GloamUnshield {
+  proof: Hex;
+  root: Hex;
+  nullifier: Hex;
+  amount: bigint;
+}
+
 const FUNDING_DATA = [
   { name: "precommitment", type: "uint256" },
   { name: "ciphertext", type: "bytes" },

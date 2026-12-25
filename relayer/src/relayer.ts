@@ -3,13 +3,13 @@
 // and fee, so it can only submit a call exactly as the user built it, or
 // refuse. Everything here is about refusing early and cheaply.
 import {
-  BaseError, ContractFunctionRevertedError, parseAbi, zeroAddress, type Account, type Address, type Chain,
+  BaseError, ContractFunctionRevertedError, parseAbi, stringToHex, zeroAddress, type Account, type Address, type Chain,
   type Hex, type PublicClient, type Transport, type WalletClient,
 } from "viem";
 import {
-  ACTION, ASSET, TAG, batchSwapperAbi, decodeFundingData, marketsAbi, privacyPoolsDepositorAbi, redeemPublicInputs,
+  ACTION, ASSET, TAG, batchSwapperAbi, decodeFundingData, gloamBridgeAbi, marketsAbi, privacyPoolsDepositorAbi, redeemPublicInputs,
   shieldedPoolAbi, spendPublicInputs, ticketTerms, type PpNoteData, type PpTransactProof, type RedeemArgs,
-  type RedeemTerms, type SpendArgs,
+  type RedeemTerms, type SpendArgs, type GloamIntoGloam, type GloamIntoQuietOdds, type GloamUnshield,
 } from "@quietodds/lib";
 import type { CircuitName, Prover } from "@quietodds/lib/prover";
 import type { FeePolicy } from "./config.ts";
@@ -41,6 +41,18 @@ export interface PpFundRequest {
   noteData: PpNoteData[];
 }
 
+export interface GloamFundRequest {
+  unshield: GloamUnshield;
+  into: GloamIntoQuietOdds;
+}
+
+export interface GloamCashOutRequest {
+  into: GloamIntoGloam;
+  shieldProof: Hex;
+  /** The new Gloam note sealed to the user's Gloam address (gloam2t.…), for the payment board. */
+  ticket: string;
+}
+
 export interface RelayResult {
   txHash: Hex;
   status: "success" | "reverted";
@@ -62,12 +74,19 @@ export interface Quote {
     redeem: { usdc: string; weth: string };
     /** Funding from Privacy Pools; taken out of the withdrawn USDC. */
     ppFund: { usdc: string };
+    /** Funding from Gloam and cashing out to it; taken out of the moved USDC. */
+    gloamFund: { usdc: string };
+    gloamCashOut: { usdc: string };
   };
 }
 
 /** Pool backups are a few hundred bytes; cap them so calldata stays cheap. */
 const MAX_CIPHERTEXT_BYTES = 1024;
 const QUOTE_TTL_MS = 15_000;
+
+/** Sealed Gloam tickets are a few KB (ML-KEM-768 + P-256); cap them. */
+const MAX_TICKET_CHARS = 16_384;
+const payMemoAbi = parseAbi(["function postMemo(bytes32 paymentCommitment, bytes memo)"]);
 
 const feedAbi = parseAbi([
   "function latestRoundData() view returns (uint80, int256, uint256, uint256, uint80)",
@@ -82,6 +101,8 @@ export interface RelayerDeps {
   ethUsdFeed?: Address;
   /** PrivacyPoolsDepositor. Unset: POST /pp-fund is off. */
   ppDepositor?: Address;
+  /** GloamBridge and Gloam's payment board. Unset: the Gloam routes are off. */
+  gloam?: { bridge: Address; board: Address };
   fees: FeePolicy;
   log?: (line: string) => void;
 }
@@ -126,6 +147,8 @@ export function createRelayer(d: RelayerDeps) {
       redeemUsdc: usdc(d.fees.redeemGas),
       redeemWeth: weth(d.fees.redeemGas),
       ppFundUsdc: usdc(d.fees.ppFundGas),
+      gloamFundUsdc: usdc(d.fees.gloamFundGas),
+      gloamCashOutUsdc: usdc(d.fees.gloamCashOutGas),
     };
     const quote: Quote = {
       relayer: account.address,
@@ -138,6 +161,8 @@ export function createRelayer(d: RelayerDeps) {
         batchJoin: { usdc: raw.joinUsdc.toString(), weth: raw.joinWeth.toString() },
         redeem: { usdc: raw.redeemUsdc.toString(), weth: raw.redeemWeth.toString() },
         ppFund: { usdc: raw.ppFundUsdc.toString() },
+        gloamFund: { usdc: raw.gloamFundUsdc.toString() },
+        gloamCashOut: { usdc: raw.gloamCashOutUsdc.toString() },
       },
     };
     cached = { at: Date.now(), quote, raw };
@@ -316,6 +341,58 @@ export function createRelayer(d: RelayerDeps) {
       });
     },
 
+    /**
+     * A Gloam note into a new QuietOdds note, in one GloamBridge call. Like
+     * /pp-fund, the proof isn't checked here: the simulation runs Gloam's verifier.
+     */
+    async gloamFund(r: GloamFundRequest): Promise<RelayResult> {
+      if (!d.gloam) throw new RelayError(503, "Gloam funding is not enabled on this relayer");
+      // The bridge pays `fee` to `into.relayer`, whoever sends it: only take it if it's us.
+      checkCommon(r.into.relayer, [r.into.ciphertext]);
+      await requireFee(r.into.fee, "gloamFundUsdc");
+      const key = `gl:${r.into.precommitment}`;
+      if (inFlight.has(key)) throw new RelayError(409, "this deposit is already being submitted");
+      return send("gloam-fund", key, {
+        address: d.gloam.bridge,
+        abi: gloamBridgeAbi,
+        functionName: "fundFromGloam",
+        args: [r.unshield, r.into],
+      });
+    },
+
+    /**
+     * Collects a cash-out drop into a Gloam note, then posts the note's sealed
+     * ticket on Gloam's payment board so the user's Gloam app finds it. The drop
+     * must already hold the QuietOdds withdraw (POST /spend first).
+     */
+    async gloamCashOut(r: GloamCashOutRequest): Promise<RelayResult & { memoTxHash?: Hex }> {
+      if (!d.gloam) throw new RelayError(503, "Gloam cash-out is not enabled on this relayer");
+      checkCommon(r.into.relayer, []);
+      if (!/^gloam2?t\./.test(r.ticket) || r.ticket.length > MAX_TICKET_CHARS) throw new RelayError(400, "ticket must be a sealed Gloam ticket (gloam2t.…)");
+      await requireFee(r.into.fee, "gloamCashOutUsdc");
+      const key = `gc:${r.into.commitment}`;
+      if (inFlight.has(key)) throw new RelayError(409, "this cash-out is already being submitted");
+      const res = await send("gloam-cashout", key, {
+        address: d.gloam.bridge,
+        abi: gloamBridgeAbi,
+        functionName: "cashOutToGloam",
+        args: [r.into, r.shieldProof],
+      });
+      if (res.status !== "success") return res;
+      try {
+        const memo = await send("gloam-memo", `gm:${r.into.commitment}`, {
+          address: d.gloam.board,
+          abi: payMemoAbi,
+          functionName: "postMemo",
+          args: [r.into.commitment, stringToHex(r.ticket)],
+        });
+        return { ...res, memoTxHash: memo.txHash };
+      } catch {
+        // The note is in Gloam either way; the app still holds the ticket to hand over.
+        return res;
+      }
+    },
+
     async health() {
       const [block, balance] = await Promise.all([
         d.publicClient.getBlockNumber(),
@@ -327,6 +404,7 @@ export function createRelayer(d: RelayerDeps) {
         chainId: d.walletClient.chain.id,
         pool: d.pool,
         ppDepositor: d.ppDepositor ?? null,
+        gloamBridge: d.gloam?.bridge ?? null,
         block: block.toString(),
         balanceWei: balance.toString(),
         queued: inFlight.size,

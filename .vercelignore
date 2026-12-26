@@ -3,23 +3,23 @@
 **/node_modules
 **/.next
 **/.vercel
-.git
-.env
+/.git
+/.env
 **/.env
 **/.env.local
 *.log
 
-contracts
-circuits
-cre
-lean
-docs
-learn
+/contracts
+/circuits
+/cre
+/lean
+/docs
+/learn
 
-plan.md
-task.md
-CLAUDE.md
-.claude
+/plan.md
+/task.md
+/CLAUDE.md
+/.claude
 scripts/pp-spike/.pp-state
 scripts/gloam-spike/.gloam-state
 scripts/*.png

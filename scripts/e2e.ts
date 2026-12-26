@@ -9,8 +9,9 @@
 //
 // Every transaction hash lands in deployments/e2e-sepolia.json.
 //   npm run e2e -w scripts        (relayer running at RELAYER_URL, default :8787)
+//   E2E_RESUME=1 npm run e2e -w scripts   picks up a run that stopped after the bets
 import { execFileSync } from "node:child_process";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   createPublicClient, createWalletClient, formatUnits, http, parseAbi, type Address, type Hex,
@@ -55,11 +56,15 @@ const erc20 = parseAbi([
 ]);
 const usdc = (v: bigint) => `${formatUnits(v, 6)} USDC`;
 
-const record: { steps: { step: string; tx: Hex; gasUsed: string }[]; [k: string]: unknown } = {
-  network: "sepolia", pool: sepolia.pool, markets: sepolia.markets, relayer: RELAYER_URL, steps: [],
-};
+const RECORD = `${ROOT}deployments/e2e-sepolia.json`;
+const RESUME = !!process.env.E2E_RESUME;
+const record: { steps: { step: string; tx: Hex; gasUsed: string }[]; [k: string]: unknown } = RESUME
+  ? JSON.parse(readFileSync(RECORD, "utf8"))
+  : { network: "sepolia", pool: sepolia.pool, markets: sepolia.markets, relayer: RELAYER_URL, steps: [] };
+if (RESUME && (record.pool !== sepolia.pool || !record.marketId)) throw new Error("e2e-sepolia.json is not a run on this pool");
+if (RESUME && record.relayer !== RELAYER_URL) record.relayer = `${record.relayer}, then ${RELAYER_URL}`;
 function save() {
-  writeFileSync(`${ROOT}deployments/e2e-sepolia.json`, JSON.stringify(record, null, 2) + "\n");
+  writeFileSync(RECORD, JSON.stringify(record, null, 2) + "\n");
 }
 async function step(name: string, hash: Hex, gasUsed?: string) {
   const gas = gasUsed ?? (await pub.waitForTransactionReceipt({ hash })).gasUsed.toString();
@@ -93,44 +98,52 @@ async function main() {
     rahul: keysFromSignature(await rahul.signMessage({ message: KEY_MESSAGE })),
   };
 
-  console.log("1. open the market");
-  const now = (await pub.getBlock()).timestamp;
-  const closeTime = now + BigInt(CLOSE_MINUTES * 60);
-  const created = await send("createMarket", deployer, {
-    address: sepolia.markets, abi: marketsAbi, functionName: "createMarket",
-    args: [MATCH.question, MATCH.outcomes, 3, closeTime, 1, MATCH.ref, "0x0000000000000000000000000000000000000000", 0n],
-  });
-  const marketId = (await pub.readContract({ address: sepolia.markets, abi: marketsAbi, functionName: "marketCount", blockNumber: created.blockNumber }));
-  record.marketId = marketId.toString();
-  record.closeTime = closeTime.toString();
-  console.log(`  market ${marketId}, closes at ${new Date(Number(closeTime) * 1000).toISOString()}`);
-
-  console.log("2. public deposits");
-  for (const [name, w, k] of [["priya", priya, keys.priya], ["rahul", rahul, keys.rahul]] as const) {
-    const { notes } = await notesOf(k);
-    const index = nextNoteIndex(notes);
-    const pc = deriveNote(k, index).precommitment;
-    const ct = await encryptNote(k.viewingKey, { kind: "balance", index, asset: ASSET.USDC, amount: DEPOSIT });
-    await send(`${name}: approve`, w, { address: sepolia.usdc, abi: erc20, functionName: "approve", args: [sepolia.pool, DEPOSIT] });
-    await send(`${name}: deposit 10 USDC`, w, {
-      address: sepolia.pool, abi: shieldedPoolAbi, functionName: "deposit", args: [ASSET.USDC, DEPOSIT, pc, ct],
+  let marketId: bigint;
+  let closeTime: bigint;
+  if (RESUME) {
+    marketId = BigInt(record.marketId as string);
+    closeTime = BigInt(record.closeTime as string);
+    console.log(`resuming market ${marketId} after ${record.steps.length} recorded steps`);
+  } else {
+    console.log("1. open the market");
+    const now = (await pub.getBlock()).timestamp;
+    closeTime = now + BigInt(CLOSE_MINUTES * 60);
+    const created = await send("createMarket", deployer, {
+      address: sepolia.markets, abi: marketsAbi, functionName: "createMarket",
+      args: [MATCH.question, MATCH.outcomes, 3, closeTime, 1, MATCH.ref, "0x0000000000000000000000000000000000000000", 0n],
     });
-  }
+    marketId = (await pub.readContract({ address: sepolia.markets, abi: marketsAbi, functionName: "marketCount", blockNumber: created.blockNumber }));
+    record.marketId = marketId.toString();
+    record.closeTime = closeTime.toString();
+    console.log(`  market ${marketId}, closes at ${new Date(Number(closeTime) * 1000).toISOString()}`);
 
-  console.log("3. private bets through the relayer");
-  const betFee = BigInt(quote.fees.bet.usdc);
-  for (const [name, k, side, stake] of [["priya", keys.priya, 0n, 4_000_000n], ["rahul", keys.rahul, 2n, 6_000_000n]] as const) {
-    const { tree, notes } = await notesOf(k);
-    const plan = await buildSpend({
-      keys: k, note: spendableNotes(notes, ASSET.USDC)[0], tree, publicAmount: stake, fee: betFee, relayer,
-      action: { type: "bet", market: marketId, side }, changeIndex: nextNoteIndex(notes),
-    });
-    const { proof } = await prover.prove("spend", plan.inputs);
-    const res = await api.spend(spendBody(plan, proof));
-    await step(`${name}: private bet ${usdc(stake)} on side ${side} (relayed)`, res.txHash, res.gasUsed);
+    console.log("2. public deposits");
+    for (const [name, w, k] of [["priya", priya, keys.priya], ["rahul", rahul, keys.rahul]] as const) {
+      const { notes } = await notesOf(k);
+      const index = nextNoteIndex(notes);
+      const pc = deriveNote(k, index).precommitment;
+      const ct = await encryptNote(k.viewingKey, { kind: "balance", index, asset: ASSET.USDC, amount: DEPOSIT });
+      await send(`${name}: approve`, w, { address: sepolia.usdc, abi: erc20, functionName: "approve", args: [sepolia.pool, DEPOSIT] });
+      await send(`${name}: deposit 10 USDC`, w, {
+        address: sepolia.pool, abi: shieldedPoolAbi, functionName: "deposit", args: [ASSET.USDC, DEPOSIT, pc, ct],
+      });
+    }
+
+    console.log("3. private bets through the relayer");
+    const betFee = BigInt(quote.fees.bet.usdc);
+    for (const [name, k, side, stake] of [["priya", keys.priya, 0n, 4_000_000n], ["rahul", keys.rahul, 2n, 6_000_000n]] as const) {
+      const { tree, notes } = await notesOf(k);
+      const plan = await buildSpend({
+        keys: k, note: spendableNotes(notes, ASSET.USDC)[0], tree, publicAmount: stake, fee: betFee, relayer,
+        action: { type: "bet", market: marketId, side }, changeIndex: nextNoteIndex(notes),
+      });
+      const { proof } = await prover.prove("spend", plan.inputs);
+      const res = await api.spend(spendBody(plan, proof));
+      await step(`${name}: private bet ${usdc(stake)} on side ${side} (relayed)`, res.txHash, res.gasUsed);
+    }
+    const totals = await pub.readContract({ address: sepolia.markets, abi: marketsAbi, functionName: "getSideTotals", args: [marketId] });
+    console.log(`  public side totals: ${totals.map(usdc).join(" | ")}`);
   }
-  const totals = await pub.readContract({ address: sepolia.markets, abi: marketsAbi, functionName: "getSideTotals", args: [marketId] });
-  console.log(`  public side totals: ${totals.map(usdc).join(" | ")}`);
 
   console.log("4. CRE resolves after close");
   for (;;) {

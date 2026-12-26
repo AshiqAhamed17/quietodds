@@ -2,7 +2,7 @@
   "network": "sepolia",
   "pool": "0x23cC78ed302927eb865d2958A3adA1541BfdD59C",
   "markets": "0xFB41Dc07eE6E77443fe72D6caA2A29E286e5aeA3",
-  "relayer": "http://localhost:8787",
+  "relayer": "http://localhost:8787, then https://quietodds-relayer.vercel.app",
   "steps": [
     {
       "step": "createMarket",
@@ -38,8 +38,26 @@
       "step": "rahul: private bet 6 USDC on side 2 (relayed)",
       "tx": "0x7a5c59ca12d902365131e2d4858e34c3e40fb51507075027a831fa6bdab192cf",
       "gasUsed": "5914288"
+    },
+    {
+      "step": "CRE resolver report -> ResolverReceiver",
+      "tx": "0xef557bf371b63b6d92b11251b5dfda141515399ebbf7397e2d7551bea55226ea",
+      "gasUsed": "506262"
+    },
+    {
+      "step": "rahul: private claim of 9.9 USDC (relayed)",
+      "tx": "0x4a1263509058fa89318a92a7a973a90332fb85f831bb5567689f82fad3f126fc",
+      "gasUsed": "4881708"
+    },
+    {
+      "step": "rahul: withdraw 9.7 USDC to fresh 0x653A255f328ecBe5F91618886FB8Fcbd730e1d14 (relayed)",
+      "tx": "0xfc374ab92372d231f4b3222a7efec0dd2ab47c39c32907d800204c472e7b8b64",
+      "gasUsed": "4978234"
     }
   ],
   "marketId": "13",
-  "closeTime": "1798210524"
+  "closeTime": "1798210524",
+  "freshAddress": "0x653A255f328ecBe5F91618886FB8Fcbd730e1d14",
+  "freshBalance": "9700000",
+  "completedAt": "2026-12-26T05:44:29.198Z"
 }

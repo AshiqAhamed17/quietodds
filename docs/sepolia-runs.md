@@ -73,9 +73,21 @@ The end-to-end run (`npx tsx gloam-spike.ts e2e`) through the relayer's `/gloam-
 
 The account's Gloam scan then finds the 0.5 USDC as a received payment.
 
+## v4 run: two-note spends (December 2026)
+
+The v4 contracts add `ShieldedPool.spend2`. The full e2e ran again on them (`npm run e2e -w scripts`), and its last step now joins two notes. Script outputs are in [`deployments/e2e-sepolia.json`](../deployments/e2e-sepolia.json); the v3 run is in `deployments/v3/`.
+
+| Step | Tx | Gas |
+|---|---|---|
+| CRE resolves the E2E replay market (Arsenal) | [0x0ce9…c499](https://sepolia.etherscan.io/tx/0x0ce97fed311da27206c927444daea3d00a9f3c86cf50e67cbec2427f83f4c499) | 0.41M |
+| Rahul claims 9.9 USDC privately (relayed) | [0xf408…7ae7](https://sepolia.etherscan.io/tx/0xf40854409b63db3a8ff74cb8a447896cbb7cbe7c770cf38d4e2c8d997a887ae7) | 4.88M |
+| **Two notes, one action:** Rahul withdraws 13.75 USDC, his 9.85 USDC winnings plus his 3.95 USDC bet change, to a fresh address (relayed `spend2`) | [0xd206…af6b](https://sepolia.etherscan.io/tx/0xd2062a895d039956bd60ede70831d3b1c65f86cdb9b4bb5be8470ceb8bebaf6b) | 5.19M |
+
+Neither note alone covers 13.75 USDC. Before v4 this took two withdrawals, and two transactions to the same fresh address would link them.
+
 ## v3 run and self-submit (December 2026)
 
-The v3 contracts (deposit caps, resolver timelock). Script outputs are in [`deployments/e2e-sepolia.json`](../deployments/e2e-sepolia.json).
+The v3 contracts (deposit caps, resolver timelock). Script outputs are in [`deployments/v3/e2e-sepolia.json`](../deployments/v3/e2e-sepolia.json).
 
 | Step | Tx |
 |---|---|
@@ -95,6 +107,7 @@ The last one is what the app's "Send from my wallet" fallback does. Its sender i
 | Batch join | 5.7M |
 | Redeem | 4.9M |
 | Withdraw | 5.0M |
+| Withdraw from two notes (`spend2`) | 5.2M |
 | Shielded swap | 1.4–1.9M |
 | Fund from Privacy Pools (`PrivacyPoolsDepositor.fund`) | 2.3M |
 | Fund from Gloam (`GloamBridge.fundFromGloam`) | 1.7–1.8M |

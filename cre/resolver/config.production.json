@@ -1,10 +1,10 @@
 {
   "schedule": "0 */10 * * * *",
   "chainSelectorName": "ethereum-testnet-sepolia",
-  "markets": "0xFB41Dc07eE6E77443fe72D6caA2A29E286e5aeA3",
-  "receiver": "0xf56cB22e33B4D8A347cc506C784D6817Da369269",
+  "markets": "0x1e46DE730b59DE38591aa24bEE3Dd941DaD7FbB9",
+  "receiver": "0xC75fc644A05D1f04e244C39CcCcD9Cb63851AB78",
   "readAt": "finalized",
   "maxMarketsPerRun": 4,
   "gasLimit": "5000000",
-  "batches": "0x683C7119eC95784de57A15A872F72407CD338227"
+  "batches": "0x87Bf217893EC87eD737B6A48cE4747480249E11a"
 }

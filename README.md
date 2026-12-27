@@ -82,24 +82,26 @@ Notes are encrypted to your viewing key and posted on chain as ciphertext. Loggi
 
 ---
 
-## Deployed contracts (Sepolia v3, all verified on Etherscan)
+## Deployed contracts (Sepolia v4, all verified on Etherscan)
 
 | Contract | Address |
 |---|---|
-| ShieldedPool | [`0x23cC78ed302927eb865d2958A3adA1541BfdD59C`](https://sepolia.etherscan.io/address/0x23cC78ed302927eb865d2958A3adA1541BfdD59C) |
-| Markets | [`0xFB41Dc07eE6E77443fe72D6caA2A29E286e5aeA3`](https://sepolia.etherscan.io/address/0xFB41Dc07eE6E77443fe72D6caA2A29E286e5aeA3) |
-| QuietOddsHook | [`0xDE2cc77baEcB5F7327F73Aa413BC2af9908Fc0CC`](https://sepolia.etherscan.io/address/0xDE2cc77baEcB5F7327F73Aa413BC2af9908Fc0CC) |
-| BatchSwapper | [`0x683C7119eC95784de57A15A872F72407CD338227`](https://sepolia.etherscan.io/address/0x683C7119eC95784de57A15A872F72407CD338227) |
-| ResolverReceiver | [`0xf56cB22e33B4D8A347cc506C784D6817Da369269`](https://sepolia.etherscan.io/address/0xf56cB22e33B4D8A347cc506C784D6817Da369269) |
+| ShieldedPool | [`0xEc5bf6028218083cff9B237f25DCdC15cbe387f4`](https://sepolia.etherscan.io/address/0xEc5bf6028218083cff9B237f25DCdC15cbe387f4) |
+| Markets | [`0x1e46DE730b59DE38591aa24bEE3Dd941DaD7FbB9`](https://sepolia.etherscan.io/address/0x1e46DE730b59DE38591aa24bEE3Dd941DaD7FbB9) |
+| QuietOddsHook | [`0xB6E4B86495538bC007BA4f3B59eda2EC4a07c0cC`](https://sepolia.etherscan.io/address/0xB6E4B86495538bC007BA4f3B59eda2EC4a07c0cC) |
+| BatchSwapper | [`0x87Bf217893EC87eD737B6A48cE4747480249E11a`](https://sepolia.etherscan.io/address/0x87Bf217893EC87eD737B6A48cE4747480249E11a) |
+| ResolverReceiver | [`0xC75fc644A05D1f04e244C39CcCcD9Cb63851AB78`](https://sepolia.etherscan.io/address/0xC75fc644A05D1f04e244C39CcCcD9Cb63851AB78) |
 | SpendVerifier | [`0xae49c6b47AB8Aa5d82b0b5315cEfC2DC4A758382`](https://sepolia.etherscan.io/address/0xae49c6b47AB8Aa5d82b0b5315cEfC2DC4A758382) |
+| Spend2Verifier | [`0x429A7123D449d1DF11a727f32C27E172962F7cA0`](https://sepolia.etherscan.io/address/0x429A7123D449d1DF11a727f32C27E172962F7cA0) |
 | RedeemVerifier | [`0x95Fdb53CE9EFf556BDE64289F1F3CbBcD842aCC0`](https://sepolia.etherscan.io/address/0x95Fdb53CE9EFf556BDE64289F1F3CbBcD842aCC0) |
-| PrivacyPoolsDepositor | [`0xa8ea8232754DaCaf3B7C55EECb2F5E111551d02f`](https://sepolia.etherscan.io/address/0xa8ea8232754DaCaf3B7C55EECb2F5E111551d02f) |
-| GloamBridge | [`0x76e2847CecFDEEEc3f3566C5ce2e6363e7D6666c`](https://sepolia.etherscan.io/address/0x76e2847CecFDEEEc3f3566C5ce2e6363e7D6666c) |
+| PrivacyPoolsDepositor | [`0xF080F60C55E33354ce4db47f36803BEFDd55a680`](https://sepolia.etherscan.io/address/0xF080F60C55E33354ce4db47f36803BEFDd55a680) |
+| GloamBridge | [`0xb20262e722942e6a023171A46dBe60Cd347AF6C5`](https://sepolia.etherscan.io/address/0xb20262e722942e6a023171A46dBe60Cd347AF6C5) |
 | Relayer EOA | [`0x7deff3a32db3f55d8d571e4f19a57d87ed07c02f`](https://sepolia.etherscan.io/address/0x7deff3a32db3f55d8d571e4f19a57d87ed07c02f) |
 
-- **v4 pool:** ETH/USDC with a dynamic fee and tick spacing 60. Pool id `0xf49589f2d4733ad4e3c366861431079acbe99f2dc73b138932b9779fbb0a7350`, full-range position NFT 43611.
+- **Uniswap v4 pool:** ETH/USDC with a dynamic fee and tick spacing 60. Pool id `0xc760a3dad23b344efd1efd621b3f7da87b13006fe423b2ac3b444d1010ba9c06`, full-range position NFT 43661.
+- **Two-note spends (v4, Dec 27 2026):** `ShieldedPool.spend2` joins two notes in one action, verified by `Spend2Verifier`. The spend and redeem verifiers are unchanged from v3 and reused.
 - **Guard rails (v3, Dec 25 2026):** the owner can pause new deposits and cap them per deposit and in total per asset (on Sepolia: 1,000 USDC / 0.5 WETH per deposit, 50,000 USDC / 20 WETH in total). Withdrawals, bets and claims never check either. Changing the resolver (Markets) or the CRE forwarder and workflow owner (ResolverReceiver) is announced on chain and takes effect after 2 days.
-- **Full address list:** [`deployments/`](deployments/), which also includes the Uniswap, Chainlink, CRE and Anon-RPC addresses we use. Earlier deployments are in `deployments/v1/` and `deployments/v2/`.
+- **Full address list:** [`deployments/`](deployments/), which also includes the Uniswap, Chainlink, CRE and Anon-RPC addresses we use. Earlier deployments are in `deployments/v1/`, `deployments/v2/` and `deployments/v3/`.
 
 ---
 

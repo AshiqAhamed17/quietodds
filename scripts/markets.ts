@@ -1,5 +1,7 @@
 // Creates QuietOdds markets on Sepolia from the deployer (the Markets owner).
 //
+//   npm run markets -w scripts -- v4            the v3 set again on the v4 pool (two-note spends), skipping
+//                                               any market that closes within the hour
 //   npm run markets -w scripts -- v3            the v3 launch set: football and price markets, Dec 26 – Jan 16
 //   npm run markets -w scripts -- december      football, F1 and price markets for December 2026 (v2, already created)
 //   npm run markets -w scripts -- launch        the November 2026 launch set (already created)
@@ -118,6 +120,10 @@ async function create(s: Spec) {
 }
 
 const [mode = "launch", arg] = process.argv.slice(2);
-const specs = mode === "demo" ? demo(Number(arg ?? 8)) : mode === "v3" ? V3 : mode === "december" ? DECEMBER : mode === "launch" ? LAUNCH : null;
-if (!specs) throw new Error(`unknown mode "${mode}": use v3, december, launch or demo [minutes]`);
+const soon = Math.floor(Date.now() / 1000) + 3600;
+const specs =
+  mode === "demo" ? demo(Number(arg ?? 8))
+  : mode === "v4" ? V3.filter((s) => s.close > soon)
+  : mode === "v3" ? V3 : mode === "december" ? DECEMBER : mode === "launch" ? LAUNCH : null;
+if (!specs) throw new Error(`unknown mode "${mode}": use v4, v3, december, launch or demo [minutes]`);
 for (const s of specs) await create(s);

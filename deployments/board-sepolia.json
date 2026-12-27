@@ -1,6 +1,6 @@
 {
   "_comment": "Market ids left off the public board: test runs and replays. They stay on chain and reachable by URL, and positions in them still show in the portfolio.",
   "hiddenMarkets": [
-    13
+    12
   ]
 }

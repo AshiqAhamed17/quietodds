@@ -5,7 +5,8 @@
 //   3. each bets privately through the relayer (their wallets never appear)
 //   4. after close, the CRE workflow resolves it from ESPN (cre simulate --broadcast)
 //   5. Rahul, the winner, claims privately through the relayer
-//   6. Rahul withdraws the winnings to a brand-new address
+//   6. Rahul withdraws his winnings and his bet change together (one two-note
+//      spend2) to a brand-new address
 //
 // Every transaction hash lands in deployments/e2e-sepolia.json.
 //   npm run e2e -w scripts        (relayer running at RELAYER_URL, default :8787)
@@ -20,8 +21,8 @@ import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { sepolia as chain } from "viem/chains";
 import {
   ASSET, KEY_MESSAGE, MerkleTree, buildRedeem, buildSpend, deriveNote, encryptNote, fetchPoolState, keysFromSignature,
-  marketsAbi, nextNoteIndex, redeemBody, relayerApi, scanNotes, sepolia, shieldedBalance, shieldedPoolAbi,
-  spendBody, spendableNotes, unspentPositions, type Keys,
+  marketsAbi, maxSpendable, nextNoteIndex, pickNotes, redeemBody, relayerApi, scanNotes, sepolia, shieldedBalance,
+  shieldedPoolAbi, spendBody, spendableNotes, unspentPositions, type Keys,
 } from "@quietodds/lib";
 import { Prover } from "@quietodds/lib/prover";
 
@@ -187,19 +188,24 @@ async function main() {
     (e: Error) => console.log(`  priya's losing position cannot be claimed: ${e.message}`),
   );
 
-  console.log("6. Rahul withdraws to a fresh address");
+  console.log("6. Rahul withdraws winnings + bet change in one two-note spend");
   ({ tree, notes } = await notesOf(keys.rahul));
-  const winnings = spendableNotes(notes, ASSET.USDC).find((n) => n.leaf === redeem.args.outCommitment)!;
   const fresh = privateKeyToAccount(generatePrivateKey()).address as Address;
   const wFee = BigInt((await api.quote()).fees.withdraw.usdc);
-  const amount = winnings.data.kind === "balance" ? winnings.data.amount - wFee : 0n;
+  const both = maxSpendable(notes, ASSET.USDC);
+  const picked = pickNotes(notes, ASSET.USDC, both);
+  if (picked?.length !== 2 || !picked.some((n) => n.leaf === redeem.args.outCommitment)) {
+    throw new Error("expected Rahul's winnings and his bet change as his two largest notes");
+  }
+  const amount = both - wFee;
   const withdraw = await buildSpend({
-    keys: keys.rahul, note: winnings, tree, publicAmount: amount, fee: wFee, relayer,
+    keys: keys.rahul, note: picked[0], note2: picked[1], tree, publicAmount: amount, fee: wFee, relayer,
     action: { type: "withdraw", recipient: fresh }, changeIndex: nextNoteIndex(notes),
   });
-  const wp = await prover.prove("spend", withdraw.inputs);
+  const wp = await prover.prove(withdraw.circuit, withdraw.inputs);
   const wres = await api.spend(spendBody(withdraw, wp.proof));
-  await step(`rahul: withdraw ${usdc(amount)} to fresh ${fresh} (relayed)`, wres.txHash, wres.gasUsed);
+  const sizes = picked.map((n) => usdc(n.data.kind === "balance" ? n.data.amount : 0n)).join(" + ");
+  await step(`rahul: withdraw ${usdc(amount)} from two notes (${sizes}) to fresh ${fresh} (relayed spend2)`, wres.txHash, wres.gasUsed);
   const got = await pub.readContract({ address: sepolia.usdc, abi: erc20, functionName: "balanceOf", args: [fresh] });
   record.freshAddress = fresh;
   record.freshBalance = got.toString();

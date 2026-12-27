@@ -1,0 +1,24 @@
+{
+  "QuietOddsHook": "0xDE2cc77baEcB5F7327F73Aa413BC2af9908Fc0CC",
+  "ShieldedPool": "0x23cC78ed302927eb865d2958A3adA1541BfdD59C",
+  "salt": "0x000000000000000000000000000000000000000000000000000000000000305f",
+  "poolId": "0xf49589f2d4733ad4e3c366861431079acbe99f2dc73b138932b9779fbb0a7350",
+  "positionId": 43611,
+  "poolKey": {
+    "currency0": "0x0000000000000000000000000000000000000000",
+    "currency1": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+    "fee": 8388608,
+    "tickSpacing": 60,
+    "hooks": "0xDE2cc77baEcB5F7327F73Aa413BC2af9908Fc0CC"
+  },
+  "fee": "dynamic (0x800000): the hook charges 0.30%, or more for a swap that reverses the block's price move",
+  "initialEthUsd": "1587.71 (Chainlink ETH/USD)",
+  "txs": {
+    "setPoolKey": "0x5735837124c768383341f9c9b48729e923b1c94f026641802ca4d8e7cc82a92a",
+    "initialize": "0x164b96209a415d0c61a4b41974d3fb0e66df28c50af360c0cbf9950b78e32856",
+    "mintPosition": "0x1971fdd4d6437012f731bc2fcfc49a9717f47f2b924e4a5712c7a6b10fd45de2",
+    "setSlippage500bps": "0xda849bad95bdbc754ddc5af3a815b22f6499a04c3100d45f0782e6d517055074"
+  },
+  "liquidity": "full range, 40 USDC + matching ETH, position NFT owned by the deployer",
+  "batchSlippage": "5% (testnet pool is thin; the contract default is 1%)"
+}

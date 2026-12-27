@@ -1,69 +1,63 @@
 {
   "network": "sepolia",
-  "pool": "0x23cC78ed302927eb865d2958A3adA1541BfdD59C",
-  "markets": "0xFB41Dc07eE6E77443fe72D6caA2A29E286e5aeA3",
-  "relayer": "http://localhost:8787, then https://quietodds-relayer.vercel.app",
+  "pool": "0xEc5bf6028218083cff9B237f25DCdC15cbe387f4",
+  "markets": "0x1e46DE730b59DE38591aa24bEE3Dd941DaD7FbB9",
+  "relayer": "http://localhost:8787",
   "steps": [
     {
       "step": "createMarket",
-      "tx": "0xe6477d810a86e4b9a364b45a7750d5c1da352cb0363930822044a90139ae4227",
+      "tx": "0xe5507b3ca30b5a4d56e490e5b1b529999227c489353b2dcddc1b090d25d40a7f",
       "gasUsed": "814489"
     },
     {
       "step": "priya: approve",
-      "tx": "0x18d1d479975868e245ffdde1080314a0f93acd5d79db06bf7e25071abc446a30",
+      "tx": "0x501f2c88149ff6664b7c145870f6b749f6ec95a3e614a3193744bc3ec80f69d8",
       "gasUsed": "137757"
     },
     {
       "step": "priya: deposit 10 USDC",
-      "tx": "0xd4ef5ab6662aa1b1d063c184d76e002d804a5bff8e83a44383769914a9951101",
-      "gasUsed": "3229486"
+      "tx": "0xa12147ff92d70afd55bb268ad27bf20f6cde9bee2515af723bf2710eadfd4b2a",
+      "gasUsed": "3229508"
     },
     {
       "step": "rahul: approve",
-      "tx": "0x3c88fad7d222b5ae2e34dcbc2889c870f7cb1e043890bdd05c206061a92afc6c",
+      "tx": "0x7da119ad9421d5922194b38389d9f60881ab15edca1a001d6ec1cb4da33c31d7",
       "gasUsed": "137757"
     },
     {
       "step": "rahul: deposit 10 USDC",
-      "tx": "0xbb3a7f2c38ccfd090a75abeebaaec2d691445c95e39a7873141f57d39050a23c",
-      "gasUsed": "1163083"
+      "tx": "0x0e3343b066fb5da6a9775f941cdd2553e8cd759bb48297bbc194ab52dbfdc3c8",
+      "gasUsed": "1163105"
     },
     {
       "step": "priya: private bet 4 USDC on side 0 (relayed)",
-      "tx": "0xebf3650f8f7e0f083b9d7ffc74d3c972888d4c65628baf3c01ee94888a0effb3",
-      "gasUsed": "6012302"
+      "tx": "0xf6a8ca99e9fe0cee8e579615de24169514679cf474d15fa2f23ef4c9a99c0cd8",
+      "gasUsed": "6012430"
     },
     {
       "step": "rahul: private bet 6 USDC on side 2 (relayed)",
-      "tx": "0x7a5c59ca12d902365131e2d4858e34c3e40fb51507075027a831fa6bdab192cf",
-      "gasUsed": "5914288"
+      "tx": "0x80721a27e03a05d556a8ccf6dc1f07464a267d74c229846d3adaecf0548370ba",
+      "gasUsed": "5914656"
     },
     {
       "step": "CRE resolver report -> ResolverReceiver",
-      "tx": "0xef557bf371b63b6d92b11251b5dfda141515399ebbf7397e2d7551bea55226ea",
-      "gasUsed": "506262"
+      "tx": "0x0ce97fed311da27206c927444daea3d00a9f3c86cf50e67cbec2427f83f4c499",
+      "gasUsed": "408388"
     },
     {
       "step": "rahul: private claim of 9.9 USDC (relayed)",
-      "tx": "0x4a1263509058fa89318a92a7a973a90332fb85f831bb5567689f82fad3f126fc",
-      "gasUsed": "4881708"
+      "tx": "0xf40854409b63db3a8ff74cb8a447896cbb7cbe7c770cf38d4e2c8d997a887ae7",
+      "gasUsed": "4881562"
     },
     {
-      "step": "rahul: withdraw 9.7 USDC to fresh 0x653A255f328ecBe5F91618886FB8Fcbd730e1d14 (relayed)",
-      "tx": "0xfc374ab92372d231f4b3222a7efec0dd2ab47c39c32907d800204c472e7b8b64",
-      "gasUsed": "4978234"
+      "step": "rahul: withdraw 13.75 USDC from two notes (9.85 USDC + 3.95 USDC) to fresh 0x0dAaD4D7A7876644aBB4a88c3b546cf1f573e255 (relayed spend2)",
+      "tx": "0xd2062a895d039956bd60ede70831d3b1c65f86cdb9b4bb5be8470ceb8bebaf6b",
+      "gasUsed": "5192564"
     }
   ],
-  "marketId": "13",
-  "closeTime": "1798210524",
-  "freshAddress": "0x653A255f328ecBe5F91618886FB8Fcbd730e1d14",
-  "freshBalance": "9700000",
-  "completedAt": "2026-12-26T05:44:29.198Z",
-  "selfSubmit": {
-    "step": "rahul: withdraw 3.95 USDC to fresh 0x00F6D8D44528d102DF2c8A71406CF71a7E676E15, sent from his own wallet (no relayer, fee 0)",
-    "tx": "0x0355ab0cc786365bcd1024cc51eb03523a773735ad784306b4666634d022c3da",
-    "gasUsed": "4980666",
-    "freshBalance": "3950000"
-  }
+  "marketId": "12",
+  "closeTime": "1798380516",
+  "freshAddress": "0x0dAaD4D7A7876644aBB4a88c3b546cf1f573e255",
+  "freshBalance": "13750000",
+  "completedAt": "2026-12-27T14:09:17.354Z"
 }

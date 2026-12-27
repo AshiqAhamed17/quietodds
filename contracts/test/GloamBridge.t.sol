@@ -28,6 +28,7 @@ contract GloamBridgeTest is Test {
             address(this),
             IVerifier(address(0)),
             IVerifier(address(0)),
+            IVerifier(address(0)),
             Markets(address(0)),
             BatchSwapper(payable(address(0))),
             IERC20(address(usdc)),

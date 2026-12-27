@@ -64,7 +64,7 @@ export default function VerifiedPage() {
           <TheoremCard
             n={1}
             title="A private spend can't create money"
-            claim="Whatever goes into a spend comes out exactly: the note you spend equals the change you keep, plus what you bet, swap or withdraw, plus the relayer fee."
+            claim="Whatever goes into a spend comes out exactly: the note you spend (or the two you join) equals the change you keep, plus what you bet, swap or withdraw, plus the relayer fee."
             attack="A forged proof that spends a 1 USDC note but bets 1,000,000 USDC, by making the numbers wrap around the field."
             why={
               <>
@@ -75,7 +75,7 @@ export default function VerifiedPage() {
               </>
             }
             circuit={{ ...report.snippets.spend, label: "spend circuit" }}
-            theorems={[thm("spend_conserves_value")]}
+            theorems={[thm("spend_conserves_value"), thm("spend2_conserves_value")]}
           />
 
           <TheoremCard

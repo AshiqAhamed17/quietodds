@@ -8,7 +8,7 @@ address and fee, so it can only submit a call exactly as the user built it.
 |---|---|
 | `GET /health` | relayer address, ETH balance, latest block |
 | `GET /fee-quote` | minimum fee per call kind, in USDC/WETH base units |
-| `POST /spend` | `{ args: SpendArgs, proof, changeCiphertext, outCiphertext }` (bet or withdraw) |
+| `POST /spend` | `{ args: SpendArgs, nullifierHash2?, proof, changeCiphertext, outCiphertext }` (bet, batch join or withdraw). With `nullifierHash2` the proof is a two-note spend2 proof and the relayer calls `ShieldedPool.spend2`; same fee. |
 | `POST /redeem` | `{ args: RedeemArgs, proof, outCiphertext }` |
 | `POST /gloam-fund` | `{ unshield, into }`: a Gloam note into a new private note, through `GloamBridge.fundFromGloam` |
 | `POST /gloam-cashout` | `{ into, shieldProof, ticket }`: collects a cash-out drop into a Gloam note (`GloamBridge.cashOutToGloam`), then posts the sealed ticket on Gloam's payment board |

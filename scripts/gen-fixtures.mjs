@@ -15,6 +15,9 @@
 //           Arjun redeems his position 1:1 as a refund       (redeem_arjun_refund)
 //   -- alternative leaf 7: no relayer --
 //           Priya withdraws all 49 herself from SELF, fee 0  (withdraw_priya_self)
+//   -- alternative leaf 7: two notes at once (spend2) --
+//           Priya joins her winnings (leaf 6, 128.2) and change (leaf 1, 49)
+//           and withdraws 170, more than either note: change 6.2  (spend2_priya)
 //
 // The batch story (`node gen-fixtures.mjs batch`) starts from a fresh pool whose
 // BatchSwapper opened batch 1 (USDC->WETH) and batch 2 (WETH->USDC):
@@ -93,6 +96,33 @@ function spendProof(name, leaves, { asset = ASSET.USDC, index, amount, owner, ch
   return witness.change_commitment;
 }
 
+/** spend2: `a` and `b` are the two input notes (index, amount, owner), under one root. */
+function spend2Proof(name, leaves, { asset = ASSET.USDC, a, b, change, changeNote, publicAmount, action, p1, p2, outPc, fee, recipient, relayer = RELAYER }) {
+  const pa = merklePath(leaves, a.index);
+  const pb = merklePath(leaves, b.index);
+  const witness = {
+    amount: a.amount, nullifier: a.owner.nullifier, secret: a.owner.secret,
+    path_indices: pa.indices, path_siblings: pa.siblings,
+    amount_2: b.amount, nullifier_2: b.owner.nullifier, secret_2: b.owner.secret,
+    path_indices_2: pb.indices, path_siblings_2: pb.siblings,
+    change, change_precommitment: changeNote.pc,
+    root: pa.root,
+    nullifier_hash: nullifierHash(a.owner.nullifier),
+    asset,
+    change_commitment: balanceLeaf(asset, change, changeNote.pc),
+    public_amount: publicAmount,
+    action_type: action, action_param1: p1, action_param2: p2,
+    out_precommitment: outPc,
+    relayer, fee, recipient,
+    nullifier_hash_2: nullifierHash(b.owner.nullifier),
+  };
+  save(name, () => prove("spend2", witness, name), {
+    changeCommitment: witness.change_commitment,
+    nullifierHash2: witness.nullifier_hash_2,
+  });
+  return witness.change_commitment;
+}
+
 function redeemProof(name, leaves, { index, stake, side, owner, num, den, anySide, requiredSide, outNote, fee }) {
   const path = merklePath(leaves, index);
   const payout = (stake * num) / den;
@@ -121,6 +151,7 @@ const priyaChange = note(111n, 222n);
 const priyaPosition = note(121n, 232n);
 const priyaWinnings = note(131n, 242n);
 const priyaChange2 = note(141n, 252n);
+const priyaJoinChange = note(151n, 262n);
 const arjunDeposit = note(301n, 402n);
 const arjunChange = note(311n, 422n);
 const arjunPosition = note(321n, 432n);
@@ -171,6 +202,16 @@ spendProof("withdraw_priya_self", leaves, {
   change: 0n, changeNote: priyaChange2,
   publicAmount: USDC(49), action: ACTION.WITHDRAW, p1: 0n, p2: 0n, outPc: 0n,
   fee: 0n, recipient: RECIPIENT, relayer: SELF,
+});
+
+// Alternative leaf 7: Priya spends her winnings and her change together and
+// withdraws 170, more than either note holds.
+spend2Proof("spend2_priya", leaves, {
+  a: { index: 6, amount: USDC(128.2), owner: priyaWinnings },
+  b: { index: 1, amount: USDC(49), owner: priyaChange },
+  change: USDC(6.2), changeNote: priyaJoinChange,
+  publicAmount: USDC(170), action: ACTION.WITHDRAW, p1: 0n, p2: 0n, outPc: 0n,
+  fee: USDC(1), recipient: RECIPIENT,
 });
 
 // leaf 7: Priya withdraws 48 of her 49 change to RECIPIENT, 1 USDC fee.

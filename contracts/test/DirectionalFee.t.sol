@@ -38,6 +38,7 @@ contract DirectionalFeeTest is Deployers {
             address(this),
             IVerifier(address(0)),
             IVerifier(address(0)),
+            IVerifier(address(0)),
             new Markets(address(this)),
             BatchSwapper(payable(address(0))),
             IERC20(Currency.unwrap(currency0)),

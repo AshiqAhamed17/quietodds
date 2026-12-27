@@ -1,2 +1,2 @@
 [workspace]
-members = ["lib", "spend", "redeem"]
+members = ["lib", "spend", "spend2", "redeem"]

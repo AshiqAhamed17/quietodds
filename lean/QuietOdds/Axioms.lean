@@ -12,6 +12,7 @@ output is only Lean's standard axioms `propext`, `Classical.choice` and
 -/
 
 #print axioms QuietOdds.spend_conserves_value
+#print axioms QuietOdds.spend2_conserves_value
 #print axioms QuietOdds.redeem_payout_exact
 #print axioms QuietOdds.redeem_fee_sound
 #print axioms QuietOdds.pro_rata_conserves

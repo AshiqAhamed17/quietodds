@@ -9,6 +9,7 @@ import {BatchSwapper} from "../src/BatchSwapper.sol";
 import {Markets} from "../src/Markets.sol";
 import {IVerifier} from "../src/interfaces/IVerifier.sol";
 import {SpendVerifier} from "../src/verifiers/SpendVerifier.sol";
+import {Spend2Verifier} from "../src/verifiers/Spend2Verifier.sol";
 import {RedeemVerifier} from "../src/verifiers/RedeemVerifier.sol";
 import {TestToken} from "./ShieldedPool.t.sol";
 
@@ -29,6 +30,7 @@ abstract contract PoolFixture is Test {
         pool = new ShieldedPool(
             address(this),
             IVerifier(address(new SpendVerifier())),
+            IVerifier(address(new Spend2Verifier())),
             IVerifier(address(new RedeemVerifier())),
             markets,
             BatchSwapper(payable(address(0))),
@@ -307,6 +309,7 @@ contract GuardRailInvariantTest is StdInvariant, Test {
         IVerifier ok = new AcceptAllVerifier();
         pool = new ShieldedPool(
             address(this),
+            ok,
             ok,
             ok,
             markets,

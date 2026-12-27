@@ -15,6 +15,11 @@ export const shieldedPoolAbi = [
         "internalType": "contract IVerifier"
       },
       {
+        "name": "spend2Verifier_",
+        "type": "address",
+        "internalType": "contract IVerifier"
+      },
+      {
         "name": "redeemVerifier_",
         "type": "address",
         "internalType": "contract IVerifier"
@@ -636,6 +641,114 @@ export const shieldedPoolAbi = [
   },
   {
     "type": "function",
+    "name": "spend2",
+    "inputs": [
+      {
+        "name": "a",
+        "type": "tuple",
+        "internalType": "struct ShieldedPool.SpendArgs",
+        "components": [
+          {
+            "name": "root",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "nullifierHash",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "asset",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "changeCommitment",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "publicAmount",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "actionType",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "actionParam1",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "actionParam2",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "outPrecommitment",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "relayer",
+            "type": "address",
+            "internalType": "address"
+          },
+          {
+            "name": "fee",
+            "type": "uint256",
+            "internalType": "uint256"
+          },
+          {
+            "name": "recipient",
+            "type": "address",
+            "internalType": "address"
+          }
+        ]
+      },
+      {
+        "name": "nullifierHash2",
+        "type": "uint256",
+        "internalType": "uint256"
+      },
+      {
+        "name": "proof",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "changeCiphertext",
+        "type": "bytes",
+        "internalType": "bytes"
+      },
+      {
+        "name": "outCiphertext",
+        "type": "bytes",
+        "internalType": "bytes"
+      }
+    ],
+    "outputs": [],
+    "stateMutability": "nonpayable"
+  },
+  {
+    "type": "function",
+    "name": "spend2Verifier",
+    "inputs": [],
+    "outputs": [
+      {
+        "name": "",
+        "type": "address",
+        "internalType": "contract IVerifier"
+      }
+    ],
+    "stateMutability": "view"
+  },
+  {
+    "type": "function",
     "name": "spendVerifier",
     "inputs": [],
     "outputs": [
@@ -850,6 +963,25 @@ export const shieldedPoolAbi = [
   },
   {
     "type": "event",
+    "name": "SpendSecondNote",
+    "inputs": [
+      {
+        "name": "nullifierHash2",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      },
+      {
+        "name": "nullifierHash",
+        "type": "uint256",
+        "indexed": true,
+        "internalType": "uint256"
+      }
+    ],
+    "anonymous": false
+  },
+  {
+    "type": "event",
     "name": "Withdrawal",
     "inputs": [
       {
@@ -960,6 +1092,11 @@ export const shieldedPoolAbi = [
         "internalType": "address"
       }
     ]
+  },
+  {
+    "type": "error",
+    "name": "SameNoteTwice",
+    "inputs": []
   },
   {
     "type": "error",

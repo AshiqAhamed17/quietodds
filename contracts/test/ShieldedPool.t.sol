@@ -9,6 +9,7 @@ import {BatchSwapper} from "../src/BatchSwapper.sol";
 import {Markets} from "../src/Markets.sol";
 import {IVerifier} from "../src/interfaces/IVerifier.sol";
 import {SpendVerifier} from "../src/verifiers/SpendVerifier.sol";
+import {Spend2Verifier} from "../src/verifiers/Spend2Verifier.sol";
 import {RedeemVerifier} from "../src/verifiers/RedeemVerifier.sol";
 
 contract TestToken is ERC20 {
@@ -49,6 +50,7 @@ contract ShieldedPoolTest is Test {
         pool = new ShieldedPool(
             address(this),
             IVerifier(address(new SpendVerifier())),
+            IVerifier(address(new Spend2Verifier())),
             IVerifier(address(new RedeemVerifier())),
             markets,
             BatchSwapper(payable(address(0))),
@@ -250,6 +252,108 @@ contract ShieldedPoolTest is Test {
         vm.prank(relayer);
         vm.expectRevert(ShieldedPool.WrongRelayer.selector);
         pool.spend(_spendArgs(pi), proof, "", "");
+    }
+
+    // --- spend2: two notes at once -------------------------------------------
+
+    /// After her win Priya holds 128.2 (leaf 6) and 49 (leaf 1). One spend2
+    /// withdraws 170, which neither note covers alone.
+    function _readyForSpend2() internal returns (bytes memory proof, ShieldedPool.SpendArgs memory a, uint256 nh2) {
+        _bothBet();
+        vm.warp(closeTime);
+        vm.prank(resolver);
+        markets.resolve(1, 0);
+        _redeem("redeem_priya_win");
+        bytes32[] memory pi;
+        (proof, pi) = _fixture("spend2_priya");
+        a = _spendArgs(pi);
+        nh2 = uint256(pi[12]);
+    }
+
+    function test_spend2JoinsTwoNotes() public {
+        (bytes memory proof, ShieldedPool.SpendArgs memory a, uint256 nh2) = _readyForSpend2();
+        uint256 before = usdc.balanceOf(address(pool));
+        vm.prank(relayer);
+        pool.spend2(a, nh2, proof, hex"bb", "");
+
+        assertEq(usdc.balanceOf(recipient), 170e6);
+        assertEq(usdc.balanceOf(relayer), 3.5e6); // 1 + 1 + 0.5 earlier, 1 now
+        assertEq(usdc.balanceOf(address(pool)), before - 171e6);
+        assertTrue(pool.nullified(a.nullifierHash));
+        assertTrue(pool.nullified(nh2));
+        assertEq(pool.nextLeafIndex(), 8); // one change note
+        // Left: Arjun's change 19 + Priya's change 6.2 + LP fee 1.3.
+        assertEq(usdc.balanceOf(address(pool)), 19e6 + 6.2e6 + markets.feesAccrued());
+    }
+
+    /// Either note spent on its own first blocks the join: here the second.
+    function test_spend2SecondNoteAlreadySpent() public {
+        (bytes memory proof, ShieldedPool.SpendArgs memory a, uint256 nh2) = _readyForSpend2();
+        _spend("withdraw_priya"); // spends leaf 1, the join's second note
+        vm.prank(relayer);
+        vm.expectRevert(ShieldedPool.NullifierSpent.selector);
+        pool.spend2(a, nh2, proof, "", "");
+    }
+
+    function test_spend2CannotRunTwice() public {
+        (bytes memory proof, ShieldedPool.SpendArgs memory a, uint256 nh2) = _readyForSpend2();
+        vm.startPrank(relayer);
+        pool.spend2(a, nh2, proof, "", "");
+        vm.expectRevert(ShieldedPool.NullifierSpent.selector);
+        pool.spend2(a, nh2, proof, "", "");
+        vm.stopPrank();
+    }
+
+    function test_spend2SameNoteTwiceRejected() public {
+        (bytes memory proof, ShieldedPool.SpendArgs memory a,) = _readyForSpend2();
+        vm.prank(relayer);
+        vm.expectRevert(ShieldedPool.SameNoteTwice.selector);
+        pool.spend2(a, a.nullifierHash, proof, "", "");
+    }
+
+    function test_spend2TamperedSecondNullifierRejected() public {
+        (bytes memory proof, ShieldedPool.SpendArgs memory a, uint256 nh2) = _readyForSpend2();
+        vm.prank(relayer);
+        vm.expectRevert(ShieldedPool.InvalidProof.selector);
+        pool.spend2(a, nh2 + 1, proof, "", "");
+    }
+
+    function test_spend2TamperedAmountRejected() public {
+        (bytes memory proof, ShieldedPool.SpendArgs memory a, uint256 nh2) = _readyForSpend2();
+        a.publicAmount = 171e6;
+        vm.prank(relayer);
+        vm.expectRevert(ShieldedPool.InvalidProof.selector);
+        pool.spend2(a, nh2, proof, "", "");
+    }
+
+    /// A spend2 proof doesn't pass as a one-note spend, nor the reverse.
+    function test_spend2ProofsDontCrossVerifiers() public {
+        (bytes memory proof, ShieldedPool.SpendArgs memory a, uint256 nh2) = _readyForSpend2();
+        vm.startPrank(relayer);
+        vm.expectRevert(ShieldedPool.InvalidProof.selector);
+        pool.spend(a, proof, "", "");
+
+        // withdraw_priya spends leaf 1; pair it with the unspent winnings note.
+        (bytes memory proof1, bytes32[] memory pi1) = _fixture("withdraw_priya");
+        assertTrue(uint256(pi1[1]) == nh2 && a.nullifierHash != nh2);
+        vm.expectRevert(ShieldedPool.InvalidProof.selector);
+        pool.spend2(_spendArgs(pi1), a.nullifierHash, proof1, "", "");
+        vm.stopPrank();
+    }
+
+    function test_spend2OnlyNamedRelayer() public {
+        (bytes memory proof, ShieldedPool.SpendArgs memory a, uint256 nh2) = _readyForSpend2();
+        vm.prank(makeAddr("frontrunner"));
+        vm.expectRevert(ShieldedPool.WrongRelayer.selector);
+        pool.spend2(a, nh2, proof, "", "");
+    }
+
+    function test_spend2Gas() public {
+        (bytes memory proof, ShieldedPool.SpendArgs memory a, uint256 nh2) = _readyForSpend2();
+        vm.prank(relayer);
+        uint256 g = gasleft();
+        pool.spend2(a, nh2, proof, "", "");
+        emit log_named_uint("gas: two-note withdraw", g - gasleft());
     }
 
     // --- spend: bet ----------------------------------------------------------

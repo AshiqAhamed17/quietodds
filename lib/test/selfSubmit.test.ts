@@ -21,6 +21,7 @@ function fakes(account: Address | null = ME) {
 }
 
 const spendPlan = (bind: { relayer: Address; fee: bigint }): SpendPlan => ({
+  circuit: "spend",
   inputs: {},
   args: {
     root: 1n, nullifierHash: 2n, asset: 1n, changeCommitment: 3n, publicAmount: 49_000_000n,
@@ -56,6 +57,13 @@ describe("self-submit", () => {
     });
     expect(calls.written).toBe(calls.simulated);
     expect(r).toEqual({ txHash: "0xabc", status: "success", blockNumber: "7", gasUsed: "5000000" });
+  });
+
+  it("sends a two-note plan to ShieldedPool.spend2 with the second nullifier", async () => {
+    const { client, wallet, calls } = fakes();
+    const plan: SpendPlan = { ...spendPlan(selfRelay(ME)), circuit: "spend2", nullifierHash2: 9n };
+    await submitSpend(client, wallet, POOL, plan, PROOF);
+    expect(calls.simulated).toMatchObject({ functionName: "spend2", args: [plan.args, 9n, PROOF, "0xbb", "0x"] });
   });
 
   it("sends ShieldedPool.redeem the same way", async () => {

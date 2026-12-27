@@ -25,7 +25,7 @@ function checkBinding(args: { relayer: Address; fee: bigint }, from: Address) {
 async function send(
   client: PublicClient,
   wallet: WalletClient,
-  call: { address: Address; abi: typeof shieldedPoolAbi; functionName: "spend" | "redeem"; args: readonly unknown[] },
+  call: { address: Address; abi: typeof shieldedPoolAbi; functionName: "spend" | "spend2" | "redeem"; args: readonly unknown[] },
 ): Promise<RelayResult> {
   const account = wallet.account!;
   // Simulate first so a stale root or spent note fails here, not on chain.
@@ -40,14 +40,19 @@ async function send(
   };
 }
 
-/** ShieldedPool.spend from the user's wallet; `plan` must come from `selfRelay(wallet)`. */
+/**
+ * ShieldedPool.spend (or spend2 for a two-note plan) from the user's wallet;
+ * `plan` must come from `selfRelay(wallet)`.
+ */
 export async function submitSpend(client: PublicClient, wallet: WalletClient, pool: Address, plan: SpendPlan, proof: Hex) {
   checkBinding(plan.args, sender(wallet));
+  const cts = [plan.changeCiphertext, plan.outCiphertext] as const;
   return send(client, wallet, {
     address: pool,
     abi: shieldedPoolAbi,
-    functionName: "spend",
-    args: [plan.args, proof, plan.changeCiphertext, plan.outCiphertext],
+    ...(plan.nullifierHash2 === undefined
+      ? { functionName: "spend", args: [plan.args, proof, ...cts] }
+      : { functionName: "spend2", args: [plan.args, plan.nullifierHash2, proof, ...cts] }),
   });
 }
 

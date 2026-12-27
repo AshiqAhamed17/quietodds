@@ -67,8 +67,12 @@ export type SpendAction =
   | { type: "batchJoin"; batch: bigint };
 
 export interface SpendPlan {
+  /** "spend2" when two notes are joined; prove with this circuit. */
+  circuit: "spend" | "spend2";
   inputs: InputMap;
   args: SpendArgs;
+  /** spend2 only: the second note's nullifier hash (ShieldedPool.spend2's extra argument). */
+  nullifierHash2?: bigint;
   changeCiphertext: Hex;
   outCiphertext: Hex;
   /** New notes this spend creates; their indices are now used. */
@@ -96,14 +100,23 @@ function pathInputs(tree: MerkleTree, note: OwnedNote) {
   };
 }
 
+function balanceOf(note: OwnedNote): { asset: bigint; amount: bigint } {
+  if (note.spent) throw new Error("note already spent");
+  if (note.data.kind !== "balance") throw new Error("only balance notes can be spent");
+  return note.data;
+}
+
 /**
- * Spends one balance note: `publicAmount` goes to the action, `fee` to the
- * relayer, and the rest returns as a hidden change note at `changeIndex`.
- * A bet (or batch join) also creates a position (or ticket) note at `changeIndex + 1`.
+ * Spends one balance note (or two, with `note2`, through the spend2 circuit):
+ * `publicAmount` goes to the action, `fee` to the relayer, and the rest
+ * returns as a hidden change note at `changeIndex`. A bet (or batch join)
+ * also creates a position (or ticket) note at `changeIndex + 1`.
  */
 export async function buildSpend(p: {
   keys: Keys;
   note: OwnedNote;
+  /** A second note of the same asset to join with `note`. */
+  note2?: OwnedNote;
   tree: MerkleTree;
   publicAmount: bigint;
   fee: bigint;
@@ -111,11 +124,19 @@ export async function buildSpend(p: {
   action: SpendAction;
   changeIndex: number;
 }): Promise<SpendPlan> {
-  const { keys, note, tree, publicAmount, fee, action } = p;
-  if (note.spent) throw new Error("note already spent");
-  if (note.data.kind !== "balance") throw new Error("only balance notes can be spent");
-  const { asset, amount } = note.data;
-  if (publicAmount < 0n || fee < 0n || publicAmount + fee > amount) throw new Error("amount exceeds note");
+  const { keys, note, note2, tree, publicAmount, fee, action } = p;
+  const { asset, amount: amount1 } = balanceOf(note);
+  let amount2 = 0n;
+  if (note2) {
+    const b = balanceOf(note2);
+    if (b.asset !== asset) throw new Error("both notes must be the same asset");
+    if (note2.leafIndex === note.leafIndex || note2.secrets.nullifierHash === note.secrets.nullifierHash) {
+      throw new Error("cannot join a note with itself");
+    }
+    amount2 = b.amount;
+  }
+  const amount = amount1 + amount2;
+  if (publicAmount < 0n || fee < 0n || publicAmount + fee > amount) throw new Error(note2 ? "amount exceeds notes" : "amount exceeds note");
   if (publicAmount > MAX_AMOUNT || fee > MAX_AMOUNT) throw new Error("amount too large");
   const change = amount - publicAmount - fee;
 
@@ -174,18 +195,37 @@ export async function buildSpend(p: {
     fee,
     recipient,
   };
-  const inputs: InputMap = {
-    amount: dec(amount),
+  const first: InputMap = {
+    amount: dec(amount1),
     nullifier: dec(note.secrets.nullifier),
     secret: dec(note.secrets.secret),
     ...path,
-    change: dec(change),
-    change_precommitment: dec(changeSecrets.precommitment),
-    ...publicInputMap(SPEND_PUBLIC, spendPublicValues(args)),
   };
+  const change_: InputMap = { change: dec(change), change_precommitment: dec(changeSecrets.precommitment) };
+  let inputs: InputMap;
+  let nullifierHash2: bigint | undefined;
+  if (note2) {
+    const { root: root2, path_indices, path_siblings } = pathInputs(tree, note2);
+    if (root2 !== root) throw new Error("both notes must be proven under the same root");
+    nullifierHash2 = note2.secrets.nullifierHash;
+    inputs = {
+      ...first,
+      amount_2: dec(amount2),
+      nullifier_2: dec(note2.secrets.nullifier),
+      secret_2: dec(note2.secrets.secret),
+      path_indices_2: path_indices,
+      path_siblings_2: path_siblings,
+      ...change_,
+      ...publicInputMap(SPEND2_PUBLIC, spend2PublicValues(args, nullifierHash2)),
+    };
+  } else {
+    inputs = { ...first, ...change_, ...publicInputMap(SPEND_PUBLIC, spendPublicValues(args)) };
+  }
   return {
+    circuit: note2 ? "spend2" : "spend",
     inputs,
     args,
+    ...(nullifierHash2 !== undefined && { nullifierHash2 }),
     changeCiphertext: await encryptNote(keys.viewingKey, changeData),
     outCiphertext,
     created,
@@ -256,6 +296,9 @@ export const SPEND_PUBLIC = [
   "action_param1", "action_param2", "out_precommitment", "relayer", "fee", "recipient",
 ] as const;
 
+/** spend's twelve, then the second note's nullifier hash. */
+export const SPEND2_PUBLIC = [...SPEND_PUBLIC, "nullifier_hash_2"] as const;
+
 export const REDEEM_PUBLIC = [
   "root", "nullifier_hash", "kind", "id", "required_side", "any_side",
   "num", "den", "asset_out", "out_commitment", "relayer", "fee",
@@ -266,6 +309,8 @@ export const spendPublicValues = (a: SpendArgs): bigint[] => [
   a.actionParam1, a.actionParam2, a.outPrecommitment, addr(a.relayer), a.fee, addr(a.recipient),
 ];
 
+export const spend2PublicValues = (a: SpendArgs, nullifierHash2: bigint): bigint[] => [...spendPublicValues(a), nullifierHash2];
+
 export const redeemPublicValues = (a: RedeemArgs, t: RedeemTerms, assetOut: bigint): bigint[] => [
   a.root, a.nullifierHash, a.kind, a.id, t.requiredSide, t.anySide ? 1n : 0n,
   t.num, t.den, assetOut, a.outCommitment, addr(a.relayer), a.fee,
@@ -273,6 +318,8 @@ export const redeemPublicValues = (a: RedeemArgs, t: RedeemTerms, assetOut: bigi
 
 /** The public inputs a verifier checks, as the 32-byte words bb emits. */
 export const spendPublicInputs = (a: SpendArgs): Hex[] => spendPublicValues(a).map(toBytes32);
+export const spend2PublicInputs = (a: SpendArgs, nullifierHash2: bigint): Hex[] =>
+  spend2PublicValues(a, nullifierHash2).map(toBytes32);
 export const redeemPublicInputs = (a: RedeemArgs, t: RedeemTerms, assetOut = t.assetOut ?? ASSET.USDC): Hex[] =>
   redeemPublicValues(a, t, assetOut).map(toBytes32);
 

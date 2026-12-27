@@ -194,8 +194,8 @@ function Holdings() {
           <aside className="panel pf-notes">
             <h2>Your notes</h2>
             <p className="hint">
-              Your balance is split across notes, each a hidden commitment in the pool. A private action spends one
-              note, so the biggest note is the most you can bet, join or withdraw in one go.
+              Your balance is split across notes, each a hidden commitment in the pool. A private action can combine
+              up to two notes, so your two biggest together are the most you can bet, join or withdraw in one go.
             </p>
             <NoteStack label="USDC" notes={notes} asset={ASSET.USDC} show={usdc} />
             <NoteStack label="WETH" notes={notes} asset={ASSET.WETH} show={weth} />
@@ -230,7 +230,7 @@ function NoteStack({ label, notes, asset, show }: { label: TokenSymbol; notes: O
       </div>
       <div className="note-bar" role="img" aria-label={`${label} notes: ${amounts.map(show).join(", ")}`}>
         {amounts.map((a, i) => (
-          <span key={list[i].leafIndex} className={i === 0 ? "big" : ""} style={{ flexGrow: Number((a * 10_000n) / total) || 1 }} />
+          <span key={list[i].leafIndex} className={i < 2 ? "big" : ""} style={{ flexGrow: Number((a * 10_000n) / total) || 1 }} />
         ))}
       </div>
       <ul className="note-list">
@@ -238,7 +238,8 @@ function NoteStack({ label, notes, asset, show }: { label: TokenSymbol; notes: O
           <li key={n.leafIndex}>
             <span className="mono muted">leaf {n.leafIndex}</span>
             <span className="mono">{show(amounts[i])}</span>
-            {i === 0 && <span className="note-tag">biggest</span>}
+            {i < 2 && list.length > 1 && <span className="note-tag">usable together</span>}
+            {list.length === 1 && <span className="note-tag">biggest</span>}
           </li>
         ))}
       </ul>

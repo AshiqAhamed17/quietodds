@@ -127,6 +127,7 @@ Hook tests are in `contracts/test/QuietOddsHook.t.sol` and `DirectionalFee.t.sol
 | Circuit | What it checks |
 |---|---|
 | [`circuits/spend/src/main.nr`](circuits/spend/src/main.nr) (25,683 gates) | Note in the tree (L44); nullifier (L47); `amount = change + public + fee` with 128-bit range checks (L50–54); change note (L57). Binds the action (withdraw / bet / batch join), market, side, relayer, fee and recipient as public inputs, so a relayer can't redirect anything. |
+| [`circuits/spend2/src/main.nr`](circuits/spend2/src/main.nr) (47,408 gates) | `spend` with two input notes of one asset under one root: both in the tree (L53, L55); both nullifiers, which must differ (L60–62); `amount + amount_2 = change + public + fee` with 128-bit checks (L65–70). Same public inputs as `spend` plus the second nullifier hash, so an action can use more than your largest note. |
 | [`circuits/redeem/src/main.nr`](circuits/redeem/src/main.nr) (27,668 gates) | Position or ticket in the tree (L55); winning side (L63); `payout = ⌊x·num/den⌋` via a range-checked remainder (L67–74); fee ≤ payout and the output note (L77–80). The contract supplies `num/den` from Markets or BatchSwapper, never the user. |
 
 - Proofs are made in the browser with bb.js (multi-threaded under COOP/COEP) in about 1 second.
@@ -229,6 +230,7 @@ What is **not** covered, honestly:
 | Theorem | Shows |
 |---|---|
 | `spend_conserves_value` | The circuit's field equation plus 128-bit checks really means `amount = change + public + fee` over ℕ (no wraparound) |
+| `spend2_conserves_value` | The same for the two-note spend: `amount + amount_2 = change + public + fee` over ℕ |
 | `redeem_payout_exact` | The 96-bit checks pin `payout = ⌊x·num/den⌋` exactly |
 | `pro_rata_conserves` | Winners together can never take more than the pot, and dust is less than one unit per person |
 | `sandwich_unprofitable_fee_rule` | The hook's directional fee makes a one-block sandwich unprofitable. `capped_fee_counterexample` shows where the 50% cap stops it. |
@@ -239,9 +241,9 @@ What is **not** covered, honestly:
 
 | Command | Count |
 |---|---|
-| `cd circuits && nargo test` | 36 |
-| `cd contracts && forge test` | 118, including real proof fixtures, fuzzing and invariants |
-| `cd cre/resolver && bun test` | 15 |
+| `cd circuits && nargo test` | 45 |
+| `cd contracts && forge test` | 163, including real proof fixtures, fuzzing and invariants |
+| `cd cre/resolver && bun test` | 16 |
 
 - **Circuit tests** cover wrong side, bad path, inflated payout and overflow.
 - **Contract invariant:** pool balance ≥ unspent notes + pending batch inputs.
@@ -249,7 +251,7 @@ What is **not** covered, honestly:
 
 ## Known limitations
 
-- **One note per spend.** There is no 2-input join-split, so an action can use at most your largest note minus the fee. The app says so up front.
+- **Two notes per spend.** An action can combine your two largest notes (spend2), not more, so a balance spread over many small notes may need a few actions. The app shows what one action can use.
 - **Anonymity set.** Testnet pool with few users. Deposit and withdrawal amounts and timing can still be matched by an observer. The delayed bet queue and batches help, but don't remove this.
 - **Relayer.** It can't steal or redirect (everything is bound in the proof), but it can refuse to relay. Anyone can run one. If it is down or can't send, the app offers to send the action from your own wallet (no fee, you pay the gas), but then that wallet shows as the sender.
 - **Resolution.** ESPN is a single data source. The fallback is cancel and refund. CRE runs as `simulate --broadcast`, not a deployed DON.
@@ -264,7 +266,7 @@ More in [`docs/threat-model.md`](docs/threat-model.md).
 
 | Folder | Contents |
 |---|---|
-| `circuits/` | Noir: `spend`, `redeem`, shared `lib` (notes, Merkle) |
+| `circuits/` | Noir: `spend`, `spend2` (two notes), `redeem`, shared `lib` (notes, Merkle) |
 | `contracts/` | Foundry: ShieldedPool, Markets, BatchSwapper, ResolverReceiver, QuietOddsHook, verifiers |
 | `lib/` | Shared TS: keys, notes, Poseidon, Merkle, prover, relay client |
 | `relayer/` | Hono + viem relayer: verify, simulate, send; fee quotes, rate limits, no IP logs |
@@ -290,7 +292,7 @@ Toolchain: Node 24, Foundry, Nargo 1.0.0-beta.25 with bb, Bun (for CRE) and Lean
 
 ## Roadmap
 
-- **Hardening for real funds:** two-input join-splits (deposit caps, a pause that never blocks exits, a resolver timelock and a send-it-yourself fallback when the relayer is down are live in v3).
+- **Hardening for real funds:** deposit caps, a pause that never blocks exits, a resolver timelock, a send-it-yourself fallback when the relayer is down and two-note spends are done; next are app tests and an IPFS build.
 - **Trustless results:** CRE on the Chainlink DON, two data sources per market and a dispute window.
 - **Full redesign**, then an audit and a capped mainnet launch.
 - **Later:** Lean proofs on the real Noir code (Lampe) and a native version on Aztec.

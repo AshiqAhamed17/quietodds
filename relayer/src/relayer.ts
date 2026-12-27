@@ -8,7 +8,7 @@ import {
 } from "viem";
 import {
   ACTION, ASSET, TAG, batchSwapperAbi, decodeFundingData, gloamBridgeAbi, marketsAbi, privacyPoolsDepositorAbi, redeemPublicInputs,
-  shieldedPoolAbi, spendPublicInputs, ticketTerms, type PpNoteData, type PpTransactProof, type RedeemArgs,
+  shieldedPoolAbi, spend2PublicInputs, spendPublicInputs, ticketTerms, type PpNoteData, type PpTransactProof, type RedeemArgs,
   type RedeemTerms, type SpendArgs, type GloamIntoGloam, type GloamIntoQuietOdds, type GloamUnshield,
 } from "@quietodds/lib";
 import type { CircuitName, Prover } from "@quietodds/lib/prover";
@@ -22,6 +22,8 @@ export class RelayError extends Error {
 
 export interface SpendRequest {
   args: SpendArgs;
+  /** A second input note (spend2 proof). */
+  nullifierHash2?: bigint;
   proof: Hex;
   changeCiphertext: Hex;
   outCiphertext: Hex;
@@ -270,14 +272,23 @@ export function createRelayer(d: RelayerDeps) {
       }
       await requireFee(a.fee, feeKey);
       await checkState(a.root, a.nullifierHash);
-      await verify("spend", r.proof, spendPublicInputs(a));
       const label = a.actionType === ACTION.BET ? "bet" : a.actionType === ACTION.BATCH_JOIN ? "join" : "withdraw";
-      return send(label, `n:${a.nullifierHash}`, {
-        address: d.pool,
-        abi: shieldedPoolAbi,
-        functionName: "spend",
-        args: [a, r.proof, r.changeCiphertext, r.outCiphertext],
-      });
+      const cts = [r.changeCiphertext, r.outCiphertext] as const;
+      const n2 = r.nullifierHash2;
+      if (n2 === undefined) {
+        await verify("spend", r.proof, spendPublicInputs(a));
+        return send(label, `n:${a.nullifierHash}`, {
+          address: d.pool, abi: shieldedPoolAbi, functionName: "spend", args: [a, r.proof, ...cts],
+        });
+      }
+      // Two notes: the same fee (one proof, one extra nullifier write), both notes checked.
+      if (n2 === a.nullifierHash) throw new RelayError(400, "the two notes must differ");
+      await checkState(a.root, n2);
+      await verify("spend2", r.proof, spend2PublicInputs(a, n2));
+      inFlight.add(`n:${n2}`);
+      return send(`${label} (2 notes)`, `n:${a.nullifierHash}`, {
+        address: d.pool, abi: shieldedPoolAbi, functionName: "spend2", args: [a, n2, r.proof, ...cts],
+      }).finally(() => inFlight.delete(`n:${n2}`));
     },
 
     async redeem(r: RedeemRequest): Promise<RelayResult> {

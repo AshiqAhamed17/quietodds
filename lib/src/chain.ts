@@ -10,6 +10,10 @@ const SPEND = parseAbiItem(
   "event Spend(uint256 indexed nullifierHash, uint256 indexed actionType, uint256 asset, uint256 publicAmount)",
 );
 const REDEEM = parseAbiItem("event Redeem(uint256 indexed nullifierHash, uint256 indexed kind, uint256 indexed id)");
+/** spend2's second input note; its first is in the `Spend` event. */
+const SPEND_SECOND = parseAbiItem("event SpendSecondNote(uint256 indexed nullifierHash2, uint256 indexed nullifierHash)");
+/** Every event that burns a nullifier, fetched in one eth_getLogs call. */
+const BURNS = [SPEND, REDEEM, SPEND_SECOND] as const;
 
 export interface PoolState {
   leaves: PoolLeaf[];
@@ -43,15 +47,16 @@ export async function fetchPoolState(
   for (let start = fromBlock; start <= end; start += chunk) {
     const stop = start + chunk - 1n < end ? start + chunk - 1n : end;
     const range = { address: pool, fromBlock: start, toBlock: stop };
-    const [inserted, spends, redeems] = await Promise.all([
+    const [inserted, burns] = await Promise.all([
       retry(() => client.getLogs({ ...range, event: LEAF_INSERTED })),
-      retry(() => client.getLogs({ ...range, event: SPEND })),
-      retry(() => client.getLogs({ ...range, event: REDEEM })),
+      retry(() => client.getLogs({ ...range, events: BURNS })),
     ]);
     for (const l of inserted) {
       leaves.push({ index: Number(l.args.index!), leaf: l.args.leaf!, ciphertext: l.args.ciphertext! });
     }
-    for (const l of [...spends, ...redeems]) nullifiers.add(l.args.nullifierHash!);
+    for (const l of burns) {
+      nullifiers.add(l.eventName === "SpendSecondNote" ? l.args.nullifierHash2! : l.args.nullifierHash!);
+    }
     onProgress?.(stop - fromBlock + 1n, total);
   }
   leaves.sort((a, b) => a.index - b.index);

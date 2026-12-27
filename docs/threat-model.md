@@ -125,7 +125,7 @@ What QuietOdds protects, who could attack it, and where the limits are. This cov
 | Value created inside the circuit by field wraparound | 128-bit range checks on every amount; `spend_conserves_value` proves the field equation then holds over ℕ |
 | Payout rounding drains the pot | `payout = ⌊x·num/den⌋` pinned by range-checked remainder (`redeem_payout_exact`); `pro_rata_conserves` proves the sum ≤ pot; dust stays in the pool |
 | User chooses their own payout ratio | `num/den/side` come from `Markets.redeemTerms` / `BatchSwapper.redeemTerms`, not the user |
-| Double spend | Nullifier set; reused nullifier reverts (tested) |
+| Double spend | Nullifier set; reused nullifier reverts (tested). A two-note spend burns both nullifiers and can't name the same note twice (circuit and contract both check) |
 | Stale or fake Merkle root | 64-root history; unknown root reverts (tested) |
 | Hook delta accounting errors | PoolManager enforces zero net deltas; fuzz over all 4 swap shapes checks the taken amount and balances |
 | Reentrancy via hook → pool deposit | The pool takes hook deposits through its normal `deposit` path; `nonReentrant` on spend, redeem, executeBatch and donateFees |

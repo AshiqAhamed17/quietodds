@@ -65,6 +65,7 @@ contract BatchSwapperTest is Deployers {
         pool = new ShieldedPool(
             address(this),
             IVerifier(deployCode("SpendVerifier.sol:SpendVerifier")),
+            IVerifier(deployCode("Spend2Verifier.sol:Spend2Verifier")),
             IVerifier(deployCode("RedeemVerifier.sol:RedeemVerifier")),
             markets,
             batches,

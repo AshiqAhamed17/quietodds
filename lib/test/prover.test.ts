@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { getAddress, type Hex } from "viem";
 import {
   ASSET, ACTION, MerkleTree, balanceLeaf, deriveNote, encryptNote, keysFromSpendingKey, positionLeaf, ticketLeaf,
-  redeemPublicInputs, scanNotes, spendPublicInputs, buildRedeem, buildSpend, ticketTerms, unspentTickets,
-  type OwnedNote,
+  redeemPublicInputs, scanNotes, spendPublicInputs, spend2PublicInputs, buildRedeem, buildSpend, ticketTerms, unspentTickets,
+  maxSpendable, pickNotes, type OwnedNote,
 } from "../src/index.ts";
 import { Prover } from "../src/prover.ts";
 
@@ -24,7 +24,7 @@ afterAll(async () => prover?.destroy());
 
 describe("bb.js matches the bb CLI that generated the verifiers", () => {
   it("accepts CLI proofs", async () => {
-    for (const [circuit, name] of [["spend", "bet_priya"], ["redeem", "redeem_priya_win"]] as const) {
+    for (const [circuit, name] of [["spend", "bet_priya"], ["spend2", "spend2_priya"], ["redeem", "redeem_priya_win"]] as const) {
       const f = fixture(name);
       expect(await prover.verify(circuit, f.proof, f.publicInputs)).toBe(true);
     }
@@ -129,4 +129,62 @@ describe("deposit -> batch join -> ticket redeem", () => {
     expect(rp.publicInputs).toEqual(redeemPublicInputs(redeem.args, terms));
     expect(await prover.verify("redeem", rp.proof, rp.publicInputs)).toBe(true);
   }, 120_000);
+});
+
+describe("two notes joined through spend2", () => {
+  const keys = keysFromSpendingKey(5150n);
+  const other = keysFromSpendingKey(99n);
+  const tree = new MerkleTree([1n]);
+  let notes: OwnedNote[];
+
+  beforeAll(async () => {
+    const leaves = [];
+    for (const [index, amount] of [[0, 49_000_000n], [1, 128_200_000n], [2, 3_000_000n]] as const) {
+      const d = deriveNote(keys, index);
+      const i = tree.insert(balanceLeaf(ASSET.USDC, amount, d.precommitment));
+      leaves.push({ index: i, leaf: tree.leaves[i], ciphertext: await encryptNote(keys.viewingKey, { kind: "balance", index, asset: ASSET.USDC, amount }) });
+    }
+    const w = deriveNote(other, 0);
+    const wi = tree.insert(balanceLeaf(ASSET.WETH, 10n ** 16n, w.precommitment));
+    leaves.push({ index: wi, leaf: tree.leaves[wi], ciphertext: "0x" as Hex });
+    notes = await scanNotes(keys, leaves, () => false);
+  });
+
+  it("picks one note when it covers the amount, else the two largest", () => {
+    expect(pickNotes(notes, ASSET.USDC, 100_000_000n)?.map((n) => n.data.index)).toEqual([1]);
+    expect(pickNotes(notes, ASSET.USDC, 170_000_000n)?.map((n) => n.data.index)).toEqual([1, 0]);
+    expect(pickNotes(notes, ASSET.USDC, 177_200_001n)).toBeNull();
+    expect(pickNotes(notes, ASSET.WETH, 1n)).toBeNull();
+    expect(maxSpendable(notes, ASSET.USDC)).toBe(177_200_000n);
+  });
+
+  it("proves a withdraw larger than either note, with spend2's public inputs", async () => {
+    const [a, b] = pickNotes(notes, ASSET.USDC, 171_000_000n) as [OwnedNote, OwnedNote];
+    const plan = await buildSpend({
+      keys, note: a, note2: b, tree, publicAmount: 170_000_000n, fee: 1_000_000n, relayer: RELAYER,
+      action: { type: "withdraw", recipient: RELAYER }, changeIndex: 3,
+    });
+    expect(plan.circuit).toBe("spend2");
+    expect(plan.nullifierHash2).toBe(b.secrets.nullifierHash);
+    expect(plan.created).toEqual([{ kind: "balance", index: 3, asset: ASSET.USDC, amount: 6_200_000n }]);
+    const { proof, publicInputs } = await prover.prove("spend2", plan.inputs);
+    expect(publicInputs).toEqual(spend2PublicInputs(plan.args, plan.nullifierHash2!));
+    expect(await prover.verify("spend2", proof, publicInputs)).toBe(true);
+    expect(await prover.verify("spend", proof, publicInputs.slice(0, 12))).toBe(false);
+  }, 120_000);
+
+  it("a single note still proves with spend", async () => {
+    const plan = await buildSpend({
+      keys, note: notes[0], tree, publicAmount: 1n, fee: 0n, relayer: RELAYER,
+      action: { type: "withdraw", recipient: RELAYER }, changeIndex: 3,
+    });
+    expect(plan.circuit).toBe("spend");
+    expect(plan.nullifierHash2).toBeUndefined();
+  });
+
+  it("refuses to join a note with itself or overspend both", async () => {
+    const base = { keys, tree, fee: 0n, relayer: RELAYER, action: { type: "withdraw", recipient: RELAYER }, changeIndex: 3 } as const;
+    await expect(buildSpend({ ...base, note: notes[0], note2: notes[0], publicAmount: 1n })).rejects.toThrow("itself");
+    await expect(buildSpend({ ...base, note: notes[0], note2: notes[1], publicAmount: 177_200_001n })).rejects.toThrow("exceeds notes");
+  });
 });

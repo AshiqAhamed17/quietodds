@@ -76,3 +76,23 @@ export function shieldedBalance(notes: readonly OwnedNote[], asset: bigint): big
   for (const n of notes) if (!n.spent && n.data.kind === "balance" && n.data.asset === asset) total += n.data.amount;
   return total;
 }
+
+const amountOf = (n: OwnedNote) => (n.data.kind === "balance" ? n.data.amount : 0n);
+
+/**
+ * The notes one private action spends to cover `need` (amount + fee): the
+ * largest note if it is enough, otherwise the two largest joined through
+ * spend2. Null if even two notes fall short.
+ */
+export function pickNotes(notes: readonly OwnedNote[], asset: bigint, need: bigint): [OwnedNote] | [OwnedNote, OwnedNote] | null {
+  const [a, b] = spendableNotes(notes, asset);
+  if (a && amountOf(a) >= need) return [a];
+  if (a && b && amountOf(a) + amountOf(b) >= need) return [a, b];
+  return null;
+}
+
+/** The most one action can spend of `asset` before fees: the two largest notes together. */
+export function maxSpendable(notes: readonly OwnedNote[], asset: bigint): bigint {
+  const [a, b] = spendableNotes(notes, asset);
+  return (a ? amountOf(a) : 0n) + (b ? amountOf(b) : 0n);
+}

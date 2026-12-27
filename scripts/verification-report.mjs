@@ -75,6 +75,7 @@ function count(suites) {
 // ---- Lean ----
 const THEOREMS = [
   { name: "spend_conserves_value", file: "lean/QuietOdds/Spend.lean" },
+  { name: "spend2_conserves_value", file: "lean/QuietOdds/Spend.lean" },
   { name: "redeem_payout_exact", file: "lean/QuietOdds/Redeem.lean" },
   { name: "redeem_fee_sound", file: "lean/QuietOdds/Redeem.lean" },
   { name: "pro_rata_conserves", file: "lean/QuietOdds/ProRata.lean" },
@@ -141,6 +142,7 @@ const report = {
   cre: cre(),
   snippets: {
     spend: snippet("circuits/spend/src/main.nr", 50, 54),
+    spend2: snippet("circuits/spend2/src/main.nr", 65, 70),
     redeem: snippet("circuits/redeem/src/main.nr", 66, 79),
     fee: snippet("contracts/src/QuietOddsHook.sol", 205, 222),
   },

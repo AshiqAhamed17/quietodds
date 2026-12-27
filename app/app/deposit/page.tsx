@@ -245,7 +245,7 @@ function AddressWithdraw() {
         onChange={(sym) => setAsset(ASSETS.findIndex((x) => x.label === sym))}
       />
       <label>
-        Amount (leave empty for your whole biggest note)
+        Amount (leave empty for your two biggest notes, whole)
         <AmountInput symbol={a.label} value={amount} placeholder="max" onChange={setAmount} />
       </label>
       <label>

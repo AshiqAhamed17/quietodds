@@ -54,6 +54,7 @@ contract QuietOddsHookTest is Deployers {
                 address(this),
                 IVerifier(address(0)),
                 IVerifier(address(0)),
+                IVerifier(address(0)),
                 markets,
                 BatchSwapper(payable(address(0))),
                 IERC20(Currency.unwrap(usdc_)),

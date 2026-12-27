@@ -17,6 +17,8 @@ const spendSchema = z.object({
     root: uint, nullifierHash: uint, asset: uint, changeCommitment: uint, publicAmount: uint, actionType: uint,
     actionParam1: uint, actionParam2: uint, outPrecommitment: uint, relayer: address, fee: uint, recipient: address,
   }),
+  /** Present for a two-note spend: sent to ShieldedPool.spend2. */
+  nullifierHash2: uint.optional(),
   proof: hex,
   changeCiphertext: hex,
   outCiphertext: hex,

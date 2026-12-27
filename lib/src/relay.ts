@@ -31,8 +31,13 @@ export interface RelayQuote {
 const strings = <T extends object>(o: T) =>
   Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "bigint" ? v.toString() : v]));
 
-export const spendBody = (plan: Pick<SpendPlan, "args" | "changeCiphertext" | "outCiphertext">, proof: Hex) => ({
+/** POST /spend body; with `nullifierHash2` (a two-note plan) the relayer calls spend2. */
+export const spendBody = (
+  plan: Pick<SpendPlan, "args" | "changeCiphertext" | "outCiphertext" | "nullifierHash2">,
+  proof: Hex,
+) => ({
   args: strings<SpendArgs>(plan.args),
+  ...(plan.nullifierHash2 !== undefined && { nullifierHash2: plan.nullifierHash2.toString() }),
   proof,
   changeCiphertext: plan.changeCiphertext,
   outCiphertext: plan.outCiphertext,

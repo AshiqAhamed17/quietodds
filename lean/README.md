@@ -19,6 +19,7 @@ your `PATH`: `export PATH="$HOME/.elan/bin:$PATH"`.
 | # | Theorem | Models | Lean file |
 |---|---------|--------|-----------|
 | 1 | `spend_conserves_value`: with every term range-checked to 128 bits, the field equation `amount = change + public_amount + fee` holds over ℕ | `circuits/spend/src/main.nr` lines 50-54 | `QuietOdds/Spend.lean` |
+| 1b | `spend2_conserves_value`: the same for the two-note join-split, `amount + amount_2 = change + public_amount + fee` over ℕ | `circuits/spend2/src/main.nr` lines 65-70 | `QuietOdds/Spend.lean` |
 | 2 | `redeem_payout_exact`: the 96-bit checks on `x, num, den, payout, remainder, den - remainder - 1` pin `payout = ⌊x·num/den⌋` and `remainder = x·num mod den` | `circuits/redeem/src/main.nr` lines 67-74 | `QuietOdds/Redeem.lean` |
 | 2b | `redeem_fee_sound`: 128-bit checks on `fee` and `payout - fee` force `fee ≤ payout` and no wraparound | `circuits/redeem/src/main.nr` lines 77-79 | `QuietOdds/Redeem.lean` |
 | 3 | `pro_rata_conserves`: if stakes sum to `D`, then `∑ ⌊xᵢ·N/D⌋ ≤ N`; `pro_rata_dust_lt_card`: `N < ∑ ⌊xᵢ·N/D⌋ + n` (dust < one unit per person); plus the real Sepolia batch #1 numbers | `BatchSwapper` / `Markets` redeem terms, consumed by `ShieldedPool.redeem` | `QuietOdds/ProRata.lean` |
@@ -56,6 +57,7 @@ of `p`, only its size.
 
 ```
 'QuietOdds.spend_conserves_value' depends on axioms: [propext, Quot.sound]
+'QuietOdds.spend2_conserves_value' depends on axioms: [propext, Quot.sound]
 'QuietOdds.redeem_payout_exact' depends on axioms: [propext, Quot.sound]
 'QuietOdds.redeem_fee_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
 'QuietOdds.pro_rata_conserves' depends on axioms: [propext, Classical.choice, Quot.sound]

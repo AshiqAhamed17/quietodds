@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-27T05:30:04.199Z",
-  "commit": "4c6d647c45f0201ba9e03dba19abf2af9edb839a",
+  "generatedAt": "2026-12-27T13:39:18.345Z",
+  "commit": "340e064aec2cc3930e906f2f0c48fe9e231c195d",
   "tools": {
     "nargo": "1.0.0-beta.25",
     "forge": "1.7.1",
@@ -9,7 +9,7 @@
   },
   "lean": {
     "ok": true,
-    "seconds": 6.6,
+    "seconds": 6,
     "jobs": 9054,
     "sorries": 0,
     "customAxioms": 0,
@@ -20,6 +20,16 @@
         "file": "lean/QuietOdds/Spend.lean",
         "line": 29,
         "statement": "theorem spend_conserves_value (amount change pub fee : ZMod p)\n    /- main.nr line 50: `assert_u128(amount)` -/\n    (hA : amount.val < 2 ^ 128)\n    /- main.nr line 51: `assert_u128(change)` -/\n    (hC : change.val < 2 ^ 128)\n    /- main.nr line 52: `assert_u128(public_amount)` -/\n    (hP : pub.val < 2 ^ 128)\n    /- main.nr line 53: `assert_u128(fee)` -/\n    (hF : fee.val < 2 ^ 128)\n    /- main.nr line 54: `assert(amount == change + public_amount + fee)` (field equality) -/\n    (hCircuit : amount = change + pub + fee) :\n    amount.val = change.val + pub.val + fee.val",
+        "axioms": [
+          "propext",
+          "Quot.sound"
+        ]
+      },
+      {
+        "name": "spend2_conserves_value",
+        "file": "lean/QuietOdds/Spend.lean",
+        "line": 70,
+        "statement": "theorem spend2_conserves_value (amount amount2 change pub fee : ZMod p)\n    /- main.nr line 65: `assert_u128(amount)` -/\n    (hA : amount.val < 2 ^ 128)\n    /- main.nr line 66: `assert_u128(amount_2)` -/\n    (hA2 : amount2.val < 2 ^ 128)\n    /- main.nr line 67: `assert_u128(change)` -/\n    (hC : change.val < 2 ^ 128)\n    /- main.nr line 68: `assert_u128(public_amount)` -/\n    (hP : pub.val < 2 ^ 128)\n    /- main.nr line 69: `assert_u128(fee)` -/\n    (hF : fee.val < 2 ^ 128)\n    /- main.nr line 70: `assert(amount + amount_2 == change + public_amount + fee)` (field equality) -/\n    (hCircuit : amount + amount2 = change + pub + fee) :\n    amount.val + amount2.val = change.val + pub.val + fee.val",
         "axioms": [
           "propext",
           "Quot.sound"
@@ -105,7 +115,7 @@
   },
   "noir": {
     "ok": true,
-    "seconds": 1.3,
+    "seconds": 1.4,
     "suites": [
       {
         "name": "quietodds",
@@ -265,15 +275,56 @@
             "pass": true
           }
         ]
+      },
+      {
+        "name": "spend2",
+        "tests": [
+          {
+            "name": "joins_two_notes",
+            "pass": true
+          },
+          {
+            "name": "rejects_inflated_second_note",
+            "pass": true
+          },
+          {
+            "name": "rejects_mismatched_change_commitment",
+            "pass": true
+          },
+          {
+            "name": "rejects_negative_change_wraparound",
+            "pass": true
+          },
+          {
+            "name": "rejects_note_not_in_tree",
+            "pass": true
+          },
+          {
+            "name": "rejects_same_note_twice",
+            "pass": true
+          },
+          {
+            "name": "rejects_value_creation",
+            "pass": true
+          },
+          {
+            "name": "rejects_wrong_second_nullifier_hash",
+            "pass": true
+          },
+          {
+            "name": "spends_both_notes_entirely",
+            "pass": true
+          }
+        ]
       }
     ],
-    "passed": 36,
+    "passed": 45,
     "failed": 0,
-    "total": 36
+    "total": 45
   },
   "forge": {
     "ok": true,
-    "seconds": 6,
+    "seconds": 5.8,
     "suites": [
       {
         "name": "BatchSwapperTest",
@@ -1045,6 +1096,51 @@
             "kind": "unit"
           },
           {
+            "name": "test_spend2CannotRunTwice",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_spend2Gas",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_spend2JoinsTwoNotes",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_spend2OnlyNamedRelayer",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_spend2ProofsDontCrossVerifiers",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_spend2SameNoteTwiceRejected",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_spend2SecondNoteAlreadySpent",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_spend2TamperedAmountRejected",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_spend2TamperedSecondNullifierRejected",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
             "name": "test_spendGas",
             "pass": true,
             "kind": "unit"
@@ -1139,6 +1235,16 @@
             "kind": "unit"
           },
           {
+            "name": "test_spend2ProofVerifies",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_spend2RejectsTamperedSecondNullifier",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
             "name": "test_spendProofVerifies",
             "pass": true,
             "kind": "unit"
@@ -1151,9 +1257,9 @@
         ]
       }
     ],
-    "passed": 152,
+    "passed": 163,
     "failed": 0,
-    "total": 152
+    "total": 163
   },
   "cre": {
     "ok": true,
@@ -1239,6 +1345,12 @@
       "from": 50,
       "to": 54,
       "code": "    assert_u128(amount);\n    assert_u128(change);\n    assert_u128(public_amount);\n    assert_u128(fee);\n    assert(amount == change + public_amount + fee, \"value not conserved\");"
+    },
+    "spend2": {
+      "path": "circuits/spend2/src/main.nr",
+      "from": 65,
+      "to": 70,
+      "code": "    assert_u128(amount);\n    assert_u128(amount_2);\n    assert_u128(change);\n    assert_u128(public_amount);\n    assert_u128(fee);\n    assert(amount + amount_2 == change + public_amount + fee, \"value not conserved\");"
     },
     "redeem": {
       "path": "circuits/redeem/src/main.nr",

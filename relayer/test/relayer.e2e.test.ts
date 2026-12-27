@@ -17,7 +17,7 @@ import {
   fetchPoolState, gloamBridgeAbi, gloamCashOutBody, gloamFundBody, keysFromSpendingKey, marketsAbi, nextNoteIndex,
   ppFundBody, privacyPoolsDepositorAbi,
   redeemBody, relayerApi, scanNotes, shieldedBalance, shieldedPoolAbi, spendBody, spendableNotes,
-  unspentPositions, type FundingData, type OwnedNote, type PpNoteData,
+  pickNotes, unspentPositions, type FundingData, type OwnedNote, type PpNoteData,
 } from "@quietodds/lib";
 import { Prover } from "@quietodds/lib/prover";
 import { defaultFees } from "../src/config.ts";
@@ -86,7 +86,9 @@ beforeAll(async () => {
       await new Promise((r) => setTimeout(r, 200));
     }
   }
-  execFileSync("forge", ["script", "script/DeployLocal.s.sol", "--rpc-url", RPC, "--broadcast"], {
+  // --slow: one transaction per block. The deploy is over anvil's 30M block gas
+  // limit, and automine leaves a transaction that didn't fit pending forever.
+  execFileSync("forge", ["script", "script/DeployLocal.s.sol", "--rpc-url", RPC, "--broadcast", "--slow"], {
     cwd: CONTRACTS,
     stdio: "ignore",
     env: { ...process.env, DEPLOYER_PRIVATE_KEY: DEPLOYER_KEY },
@@ -117,7 +119,7 @@ beforeAll(async () => {
     fees: { ...defaultFees, spendGas: 1n, redeemGas: 1n, ppFundGas: 1n, gloamFundGas: 1n, gloamCashOutGas: 1n }, // fee = the 0.05 USDC floor
     log: () => {},
   });
-  const app = createApp(relayer);
+  const app = createApp(relayer, { submitLimitPerMinute: 100 }); // one test client sends every request
   api = relayerApi("http://relayer", (url, init) => Promise.resolve(app.request(url as string, init)));
 }, 240_000);
 
@@ -222,6 +224,47 @@ describe("relayer on a local chain", () => {
     expect(await usdcOf(fresh)).toBe(29_600_000n);
     expect(await usdcOf(RELAYER)).toBe(150_000n);
     console.log(`gas used: withdraw ${res.gasUsed}`);
+  }, 180_000);
+
+  it("relays one withdraw from two notes (spend2), more than either holds", async () => {
+    // A second deposit: now 69.95 (bet change) + 10 USDC.
+    let { notes } = await wallet();
+    const index = nextNoteIndex(notes);
+    const ct = await encryptNote(keys.viewingKey, { kind: "balance", index, asset: ASSET.USDC, amount: 10_000_000n });
+    await deployer.writeContract({ address: dep.USDC, abi: tokenAbi, functionName: "mint", args: [user.account.address, 10_000_000n] });
+    await user.writeContract({ address: dep.USDC, abi: tokenAbi, functionName: "approve", args: [dep.ShieldedPool, 10_000_000n] });
+    const dh = await user.writeContract({
+      address: dep.ShieldedPool, abi: shieldedPoolAbi, functionName: "deposit",
+      args: [ASSET.USDC, 10_000_000n, deriveNote(keys, index).precommitment, ct],
+    });
+    await pub.waitForTransactionReceipt({ hash: dh });
+
+    let tree: MerkleTree;
+    ({ tree, notes } = await wallet());
+    const picked = pickNotes(notes, ASSET.USDC, 79_950_000n);
+    expect(picked).toHaveLength(2);
+    const [a, b] = picked as [OwnedNote, OwnedNote];
+    const fresh = privateKeyToAccount(`0x${"43".repeat(32)}`).address;
+    const plan = await buildSpend({
+      keys, note: a, note2: b, tree, publicAmount: 79_900_000n, fee: 50_000n, relayer: RELAYER,
+      action: { type: "withdraw", recipient: fresh }, changeIndex: nextNoteIndex(notes),
+    });
+    const { proof } = await prover.prove(plan.circuit, plan.inputs);
+    const body = spendBody(plan, proof);
+    expect(body.nullifierHash2).toBe(b.secrets.nullifierHash.toString());
+
+    // The same proof without its second note is a spend proof that doesn't verify.
+    const { nullifierHash2: _, ...asOne } = body;
+    await expect(api.spend(asOne)).rejects.toMatchObject({ status: 400, message: "invalid proof" });
+    await expect(api.spend({ ...body, nullifierHash2: body.args.nullifierHash as string })).rejects.toMatchObject({ status: 400 });
+
+    const res = await api.spend(body);
+    expect(res.status).toBe("success");
+    expect(await usdcOf(fresh)).toBe(79_900_000n);
+    ({ notes } = await wallet());
+    expect(shieldedBalance(notes, ASSET.USDC)).toBe(0n);
+    await expect(api.spend(body)).rejects.toMatchObject({ status: 409, message: "note already spent" });
+    console.log(`gas used: two-note withdraw ${res.gasUsed}`);
   }, 180_000);
 });
 

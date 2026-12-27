@@ -5,6 +5,7 @@ import {console} from "forge-std/Script.sol";
 import {Network} from "./Network.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SpendVerifier} from "../src/verifiers/SpendVerifier.sol";
+import {Spend2Verifier} from "../src/verifiers/Spend2Verifier.sol";
 import {RedeemVerifier} from "../src/verifiers/RedeemVerifier.sol";
 import {IVerifier} from "../src/interfaces/IVerifier.sol";
 import {Markets} from "../src/Markets.sol";
@@ -23,6 +24,7 @@ import {ResolverReceiver} from "../src/ResolverReceiver.sol";
 contract Deploy is Network {
     struct Core {
         SpendVerifier spendVerifier;
+        Spend2Verifier spend2Verifier;
         RedeemVerifier redeemVerifier;
         Markets markets;
         BatchSwapper batches;
@@ -45,6 +47,7 @@ contract Deploy is Network {
         string memory k = "quietodds";
         vm.serializeUint(k, "deployBlock", block.number);
         vm.serializeAddress(k, "SpendVerifier", address(c.spendVerifier));
+        vm.serializeAddress(k, "Spend2Verifier", address(c.spend2Verifier));
         vm.serializeAddress(k, "RedeemVerifier", address(c.redeemVerifier));
         vm.serializeAddress(k, "Markets", address(c.markets));
         vm.serializeAddress(k, "ResolverReceiver", address(c.receiver));
@@ -62,10 +65,12 @@ contract Deploy is Network {
         IERC20 usdc = IERC20(ext(".tokens.USDC.address"));
         IERC20 weth = IERC20(ext(".tokens.WETH.address"));
         // The verifiers only depend on the circuits: reuse deployed ones when they
-        // haven't changed (SPEND_VERIFIER / REDEEM_VERIFIER). Each costs ~28M gas on Sepolia.
+        // haven't changed (SPEND_VERIFIER / SPEND2_VERIFIER / REDEEM_VERIFIER). Each costs ~28M gas on Sepolia.
         c.spendVerifier = SpendVerifier(_reuse("SPEND_VERIFIER"));
+        c.spend2Verifier = Spend2Verifier(_reuse("SPEND2_VERIFIER"));
         c.redeemVerifier = RedeemVerifier(_reuse("REDEEM_VERIFIER"));
         if (address(c.spendVerifier) == address(0)) c.spendVerifier = new SpendVerifier();
+        if (address(c.spend2Verifier) == address(0)) c.spend2Verifier = new Spend2Verifier();
         if (address(c.redeemVerifier) == address(0)) c.redeemVerifier = new RedeemVerifier();
         c.markets = new Markets(deployer);
         c.batches = new BatchSwapper(
@@ -78,6 +83,7 @@ contract Deploy is Network {
         c.pool = new ShieldedPool(
             deployer,
             IVerifier(address(c.spendVerifier)),
+            IVerifier(address(c.spend2Verifier)),
             IVerifier(address(c.redeemVerifier)),
             c.markets,
             c.batches,
@@ -86,8 +92,7 @@ contract Deploy is Network {
         );
         // CRE MockKeystoneForwarder, used by `cre workflow simulate --broadcast`; any
         // workflow owner. Change both through the receiver's 2-day proposeConfig.
-        c.receiver =
-            new ResolverReceiver(deployer, c.markets, c.batches, ext(".cre.simulationForwarder"), address(0));
+        c.receiver = new ResolverReceiver(deployer, c.markets, c.batches, ext(".cre.simulationForwarder"), address(0));
     }
 
     function _reuse(string memory name) internal view returns (address a) {

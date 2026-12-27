@@ -75,6 +75,8 @@ contract ShieldedPool is PoseidonMerkleTree, Ownable, ReentrancyGuard {
     }
 
     IVerifier public immutable spendVerifier;
+    /// Two-note join-split: `spend` with a second input note.
+    IVerifier public immutable spend2Verifier;
     IVerifier public immutable redeemVerifier;
     Markets public immutable markets;
     BatchSwapper public immutable batches;
@@ -93,6 +95,8 @@ contract ShieldedPool is PoseidonMerkleTree, Ownable, ReentrancyGuard {
 
     event Deposit(address indexed from, uint256 indexed asset, uint256 amount, uint256 leafIndex);
     event Spend(uint256 indexed nullifierHash, uint256 indexed actionType, uint256 asset, uint256 publicAmount);
+    /// Emitted with `Spend` by `spend2`, for its second input note.
+    event SpendSecondNote(uint256 indexed nullifierHash2, uint256 indexed nullifierHash);
     event Redeem(uint256 indexed nullifierHash, uint256 indexed kind, uint256 indexed id);
     event Withdrawal(address indexed recipient, uint256 indexed asset, uint256 amount);
     event DepositsPaused(bool paused);
@@ -112,10 +116,12 @@ contract ShieldedPool is PoseidonMerkleTree, Ownable, ReentrancyGuard {
     error DepositsArePaused();
     error AboveMaxDeposit();
     error AboveTvlCap();
+    error SameNoteTwice();
 
     constructor(
         address owner_,
         IVerifier spendVerifier_,
+        IVerifier spend2Verifier_,
         IVerifier redeemVerifier_,
         Markets markets_,
         BatchSwapper batches_,
@@ -123,6 +129,7 @@ contract ShieldedPool is PoseidonMerkleTree, Ownable, ReentrancyGuard {
         IERC20 weth
     ) Ownable(owner_) {
         spendVerifier = spendVerifier_;
+        spend2Verifier = spend2Verifier_;
         redeemVerifier = redeemVerifier_;
         markets = markets_;
         batches = batches_;
@@ -181,50 +188,34 @@ contract ShieldedPool is PoseidonMerkleTree, Ownable, ReentrancyGuard {
     ) external nonReentrant {
         IERC20 token = _token(a.asset);
         _checkNullifier(a.root, a.nullifierHash, a.relayer);
-        if (a.publicAmount > MAX_AMOUNT || a.fee > MAX_AMOUNT) revert BadAmount();
-
-        bytes32[] memory inputs = new bytes32[](12);
-        inputs[0] = bytes32(a.root);
-        inputs[1] = bytes32(a.nullifierHash);
-        inputs[2] = bytes32(a.asset);
-        inputs[3] = bytes32(a.changeCommitment);
-        inputs[4] = bytes32(a.publicAmount);
-        inputs[5] = bytes32(a.actionType);
-        inputs[6] = bytes32(a.actionParam1);
-        inputs[7] = bytes32(a.actionParam2);
-        inputs[8] = bytes32(a.outPrecommitment);
-        inputs[9] = bytes32(uint256(uint160(a.relayer)));
-        inputs[10] = bytes32(a.fee);
-        inputs[11] = bytes32(uint256(uint160(a.recipient)));
-        _verify(spendVerifier, proof, inputs);
-
+        _verify(spendVerifier, proof, _spendInputs(a, 12));
         nullified[a.nullifierHash] = true;
-        _insert(a.changeCommitment, changeCiphertext);
+        _route(token, a, changeCiphertext, outCiphertext);
+    }
 
-        if (a.actionType == ACTION_WITHDRAW) {
-            if (a.recipient == address(0)) revert ZeroRecipient();
-            token.safeTransfer(a.recipient, a.publicAmount);
-            emit Withdrawal(a.recipient, a.asset, a.publicAmount);
-        } else if (a.actionType == ACTION_BET) {
-            if (a.asset != ASSET_USDC) revert BetsAreUsdcOnly();
-            if (a.publicAmount == 0 || a.actionParam2 >= markets.MAX_SIDES()) revert BadAmount();
-            if (a.outPrecommitment >= SNARK_FIELD) revert NotInField();
-            markets.addBet(a.actionParam1, uint8(a.actionParam2), a.publicAmount);
-            _insert(
-                PoseidonT6.hash([TAG_POSITION, a.actionParam1, a.actionParam2, a.publicAmount, a.outPrecommitment]),
-                outCiphertext
-            );
-        } else if (a.actionType == ACTION_BATCH_JOIN) {
-            // BatchSwapper checks the batch is open and takes this asset.
-            if (a.outPrecommitment >= SNARK_FIELD) revert NotInField();
-            batches.join(a.actionParam1, a.asset, a.publicAmount);
-            _insert(PoseidonT5.hash([TAG_TICKET, a.actionParam1, a.publicAmount, a.outPrecommitment]), outCiphertext);
-        } else {
-            revert UnknownAction();
-        }
-
-        if (a.fee > 0) token.safeTransfer(msg.sender, a.fee);
-        emit Spend(a.nullifierHash, a.actionType, a.asset, a.publicAmount);
+    /// @notice `spend` with two input notes of the same asset, so an action
+    ///         can use more than the largest single note. Both notes are
+    ///         proven under `a.root`; their sum splits exactly like `spend`.
+    /// @param nullifierHash2 The second note's nullifier hash (public input 12).
+    function spend2(
+        SpendArgs calldata a,
+        uint256 nullifierHash2,
+        bytes calldata proof,
+        bytes calldata changeCiphertext,
+        bytes calldata outCiphertext
+    ) external nonReentrant {
+        IERC20 token = _token(a.asset);
+        _checkNullifier(a.root, a.nullifierHash, a.relayer);
+        if (nullified[nullifierHash2]) revert NullifierSpent();
+        // The circuit enforces this too; checked here so one note can never be burned for two.
+        if (nullifierHash2 == a.nullifierHash) revert SameNoteTwice();
+        bytes32[] memory inputs = _spendInputs(a, 13);
+        inputs[12] = bytes32(nullifierHash2);
+        _verify(spend2Verifier, proof, inputs);
+        nullified[a.nullifierHash] = true;
+        nullified[nullifierHash2] = true;
+        emit SpendSecondNote(nullifierHash2, a.nullifierHash);
+        _route(token, a, changeCiphertext, outCiphertext);
     }
 
     // --- redeem --------------------------------------------------------------
@@ -296,6 +287,58 @@ contract ShieldedPool is PoseidonMerkleTree, Ownable, ReentrancyGuard {
     }
 
     // --- internals -----------------------------------------------------------
+
+    /// @dev `spend`'s twelve public inputs, in circuit order, in an array of
+    ///      `len` (spend2 appends its second nullifier hash).
+    function _spendInputs(SpendArgs calldata a, uint256 len) internal pure returns (bytes32[] memory inputs) {
+        if (a.publicAmount > MAX_AMOUNT || a.fee > MAX_AMOUNT) revert BadAmount();
+        inputs = new bytes32[](len);
+        inputs[0] = bytes32(a.root);
+        inputs[1] = bytes32(a.nullifierHash);
+        inputs[2] = bytes32(a.asset);
+        inputs[3] = bytes32(a.changeCommitment);
+        inputs[4] = bytes32(a.publicAmount);
+        inputs[5] = bytes32(a.actionType);
+        inputs[6] = bytes32(a.actionParam1);
+        inputs[7] = bytes32(a.actionParam2);
+        inputs[8] = bytes32(a.outPrecommitment);
+        inputs[9] = bytes32(uint256(uint160(a.relayer)));
+        inputs[10] = bytes32(a.fee);
+        inputs[11] = bytes32(uint256(uint160(a.recipient)));
+    }
+
+    /// @dev After a verified spend: insert the change note, route
+    ///      `publicAmount` by the action, pay the relayer.
+    function _route(IERC20 token, SpendArgs calldata a, bytes calldata changeCiphertext, bytes calldata outCiphertext)
+        internal
+    {
+        _insert(a.changeCommitment, changeCiphertext);
+
+        if (a.actionType == ACTION_WITHDRAW) {
+            if (a.recipient == address(0)) revert ZeroRecipient();
+            token.safeTransfer(a.recipient, a.publicAmount);
+            emit Withdrawal(a.recipient, a.asset, a.publicAmount);
+        } else if (a.actionType == ACTION_BET) {
+            if (a.asset != ASSET_USDC) revert BetsAreUsdcOnly();
+            if (a.publicAmount == 0 || a.actionParam2 >= markets.MAX_SIDES()) revert BadAmount();
+            if (a.outPrecommitment >= SNARK_FIELD) revert NotInField();
+            markets.addBet(a.actionParam1, uint8(a.actionParam2), a.publicAmount);
+            _insert(
+                PoseidonT6.hash([TAG_POSITION, a.actionParam1, a.actionParam2, a.publicAmount, a.outPrecommitment]),
+                outCiphertext
+            );
+        } else if (a.actionType == ACTION_BATCH_JOIN) {
+            // BatchSwapper checks the batch is open and takes this asset.
+            if (a.outPrecommitment >= SNARK_FIELD) revert NotInField();
+            batches.join(a.actionParam1, a.asset, a.publicAmount);
+            _insert(PoseidonT5.hash([TAG_TICKET, a.actionParam1, a.publicAmount, a.outPrecommitment]), outCiphertext);
+        } else {
+            revert UnknownAction();
+        }
+
+        if (a.fee > 0) token.safeTransfer(msg.sender, a.fee);
+        emit Spend(a.nullifierHash, a.actionType, a.asset, a.publicAmount);
+    }
 
     /// @dev The TVL is the pool's token balance: open stakes and batch inputs
     ///      included, since they sit here too. A direct transfer counts toward

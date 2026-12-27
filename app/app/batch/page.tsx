@@ -5,7 +5,7 @@ import { explorerTx } from "@/lib/contract";
 import { formatUnits, parseUnits } from "viem";
 import { usePublicClient, useReadContract, useReadContracts, useWriteContract } from "wagmi";
 import Link from "next/link";
-import { ASSET, spendableNotes, unspentTickets } from "@quietodds/lib";
+import { ASSET, maxSpendable, spendableNotes, unspentTickets } from "@quietodds/lib";
 import { AmbientField } from "@/components/AmbientField";
 import { ActionStatus, useAction } from "@/components/ActionStatus";
 import { Countdown } from "@/components/Countdown";
@@ -116,13 +116,13 @@ function BatchCard({ d }: { d: (typeof DIRECTIONS)[number] }) {
   });
 
   const priv = d.asset === ASSET.USDC ? acct.balances.usdc : acct.balances.weth;
-  // A join spends one note, so what matters is the biggest note, not the total.
+  // A join spends up to two notes, so what matters is the two biggest, not the total.
   const notes = spendableNotes(acct.notes, d.asset).map((n) => (n.data.kind === "balance" ? n.data.amount : 0n));
-  const largest = notes[0] ?? 0n;
+  const usable = maxSpendable(acct.notes, d.asset);
   const { self, submitter } = useSubmitter();
   const relayFee = useRelayFee("batchJoin", d.asset);
   const fee = self ? 0n : relayFee;
-  const maxJoin = largest > fee ? largest - fee : 0n;
+  const maxJoin = usable > fee ? usable - fee : 0n;
   const tooSmall = acct.scan.phase === "done" && maxJoin < d.min;
   let parsed: bigint | null = null;
   try {
@@ -136,7 +136,7 @@ function BatchCard({ d }: { d: (typeof DIRECTIONS)[number] }) {
       : parsed < d.min
         ? `The batch minimum is ${fmt(d.min, d.inDec)} ${d.inSym}`
         : acct.scan.phase === "done" && !tooSmall && parsed > maxJoin
-          ? `Your biggest note allows up to ${fmt(maxJoin, d.inDec)} ${d.inSym}`
+          ? `Your two biggest notes allow up to ${fmt(maxJoin, d.inDec)} ${d.inSym}`
           : null;
 
   const doJoin = () =>
@@ -221,7 +221,7 @@ function BatchCard({ d }: { d: (typeof DIRECTIONS)[number] }) {
               Private total <b>{fmt(priv, d.inDec)}</b>
             </span>
             <span>
-              Biggest note <b>{fmt(largest, d.inDec)}</b>
+              Usable in one join <b>{fmt(usable, d.inDec)}</b>
             </span>
             <span>
               Relayer fee <b>{fmt(fee, d.inDec)}</b>
@@ -230,7 +230,7 @@ function BatchCard({ d }: { d: (typeof DIRECTIONS)[number] }) {
           {tooSmall ? (
             <div className="callout">
               <p>
-                <b>None of your {d.inSym} notes is big enough to join.</b> A private action spends one note, and a join
+                <b>Your {d.inSym} notes are too small to join.</b> A private action combines up to two notes, and a join
                 needs at least {fmt(d.min, d.inDec)} {d.inSym} plus the {fmt(fee, d.inDec)} {d.inSym} relayer fee.
                 {notes.length > 1 && (
                   <>

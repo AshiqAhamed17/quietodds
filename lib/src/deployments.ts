@@ -95,6 +95,47 @@ export const sepolia: Deployment = {
   anonRpc: { noxSpecifier: external.anonRpc.noxSpecifier as Address },
 };
 
+const ZERO = "0x0000000000000000000000000000000000000000" as Address;
+
+/** What contracts/script/DeployLocal.s.sol writes to deployments/quietodds-local.json. */
+export interface LocalDeploymentJson {
+  ShieldedPool: string;
+  Markets: string;
+  USDC: string;
+  WETH: string;
+  deployBlock: number;
+}
+
+/**
+ * A throwaway QuietOdds on a local anvil (chain 31337), for the app's
+ * Playwright tests. Only the pool, markets and tokens exist there: no hook,
+ * batches, price feeds, Privacy Pools, Gloam or Anon-RPC.
+ */
+export function localDeployment(j: LocalDeploymentJson, rpc = "http://127.0.0.1:8545"): Deployment {
+  return {
+    chainId: 31337,
+    name: "local",
+    label: "Local anvil",
+    testnet: true,
+    explorer: "http://localhost",
+    publicRpc: rpc,
+    deployBlock: BigInt(j.deployBlock),
+    pool: j.ShieldedPool as Address,
+    markets: j.Markets as Address,
+    resolverReceiver: ZERO,
+    batches: ZERO,
+    usdc: j.USDC as Address,
+    weth: j.WETH as Address,
+    ethUsdFeed: ZERO,
+    priceFeeds: {},
+    hook: ZERO,
+    poolKey: { currency0: ZERO, currency1: j.USDC as Address, fee: 0, tickSpacing: 60, hooks: ZERO },
+    poolSwapTest: ZERO,
+    quoter: ZERO,
+    hiddenMarkets: [],
+  };
+}
+
 /** Every chain QuietOdds is deployed on. A new chain is its deployments/*.json plus one entry here. */
 export const deployments: Record<number, Deployment> = {
   [sepolia.chainId]: sepolia,

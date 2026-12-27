@@ -42,3 +42,8 @@ next-env.d.ts
 
 # IPFS build (npm run build:ipfs)
 /quietodds.car
+
+# Playwright (npm run test:e2e)
+/.next-e2e/
+/test-results/
+/playwright-report/

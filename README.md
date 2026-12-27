@@ -246,6 +246,7 @@ What is **not** covered, honestly:
 | `cd circuits && nargo test` | 45 |
 | `cd contracts && forge test` | 163, including real proof fixtures, fuzzing and invariants |
 | `cd cre/resolver && bun test` | 16 |
+| `npm run test:e2e -w app` | 3 Playwright smoke tests on a local anvil: every page renders, old links redirect, and a real browser deposits, bets privately through the relayer, sees the position and withdraws everything from two notes in one action |
 
 - **Circuit tests** cover wrong side, bad path, inflated payout and overflow.
 - **Contract invariant:** pool balance ≥ unspent notes + pending batch inputs.
@@ -287,6 +288,7 @@ npm run dev -w app                      # http://localhost:3000
 npm run dev -w relayer                  # http://localhost:8787
 npm run markets -w scripts -- demo 8    # short test markets that close in 8 min
 npm run build:ipfs -w app               # static export in app/out + its IPFS CID
+npm run test:e2e -w app                 # Playwright: anvil + DeployLocal + relayer + app, all local
 ```
 
 **IPFS.** The app is plain static files: everything a server used to do (the pool and Gloam snapshots, the Uniswap API key) lives in the relayer. `npm run build:ipfs -w app` exports it to `app/out`, packs it into `app/quietodds.car` and records the root CID in [`app/lib/ipfs.json`](app/lib/ipfs.json). The build is reproducible: the same commit gives the same CID, so anyone can rebuild and compare. Open it through a subdomain gateway (`https://<cid>.ipfs.dweb.link/`); path gateways (`/ipfs/<cid>/`) break the app's absolute asset paths. Gateways can't send the cross-origin isolation headers, so the prover runs on one thread there. Market pages are `/market?id=N` so the export doesn't need to know market ids.

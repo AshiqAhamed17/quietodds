@@ -29,12 +29,12 @@ cp .env.example .env   # testnet-only keys; never commit .env
 
 | Folder | What it is | Test command |
 |---|---|---|
-| `circuits/` | Noir circuits (`spend`, `redeem`, shared `lib`) | `cd circuits && nargo test` |
+| `circuits/` | Noir circuits (`spend`, `spend2`, `redeem`, shared `lib`) | `cd circuits && nargo test` |
 | `contracts/` | Foundry contracts and the generated verifiers | `cd contracts && forge test` |
 | `lib/` | Shared TypeScript: keys, notes, Merkle, prover | `npm test -w lib` |
 | `relayer/` | Hono relayer | `npm test -w relayer` |
 | `cre/resolver/` | Chainlink CRE workflow | `cd cre/resolver && bun install && bun test` |
-| `app/` | Next.js app | `npm run build -w app` and `npm run lint -w app` |
+| `app/` | Next.js app | `npm run lint -w app`, `npm run build -w app`, `npm run test:e2e -w app` (Playwright on a local anvil; first time: `npx playwright install chromium` in `app/`) |
 | `lean/` | Lean 4 proofs | `cd lean && lake exe cache get && lake build` |
 
 CI runs all of these on every push and pull request.

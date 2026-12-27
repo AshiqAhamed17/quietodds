@@ -82,6 +82,28 @@ jobs:
       # The IPFS export must build too (no server routes, no dynamic segments).
       - run: npm run build:ipfs -w app
 
+  app-e2e:
+    name: App smoke tests (Playwright on anvil)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+        working-directory: app
+      - run: npm run test:e2e -w app
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: app/test-results/
+
   lean:
     name: Lean proofs
     runs-on: ubuntu-latest

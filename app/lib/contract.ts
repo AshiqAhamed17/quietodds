@@ -1,12 +1,18 @@
 import { parseAbi } from "viem";
-import { chainIdFrom, chainOf, deploymentFor } from "@quietodds/lib";
+import { chainIdFrom, chainOf, deploymentFor, localDeployment } from "@quietodds/lib";
 
 export { batchSwapperAbi, marketsAbi, shieldedPoolAbi } from "@quietodds/lib";
 
 /// The chain this build serves: NEXT_PUBLIC_CHAIN_ID, Sepolia when unset. Addresses
 /// come from deployments/*.json through @quietodds/lib, the same source the
 /// relayer and scripts use.
-const deployment = deploymentFor(chainIdFrom(process.env.NEXT_PUBLIC_CHAIN_ID));
+/// Chain 31337 is a local anvil for the Playwright tests (e2e/stack.ts): its
+/// addresses come in at build time as NEXT_PUBLIC_LOCAL_DEPLOYMENT.
+const chainId = chainIdFrom(process.env.NEXT_PUBLIC_CHAIN_ID);
+const deployment =
+  chainId === 31337
+    ? localDeployment(JSON.parse(process.env.NEXT_PUBLIC_LOCAL_DEPLOYMENT ?? "{}"), process.env.NEXT_PUBLIC_LOCAL_RPC)
+    : deploymentFor(chainId);
 export const CHAIN = chainOf(deployment);
 export const DEPLOYMENT = deployment;
 export const EXPLORER = deployment.explorer;

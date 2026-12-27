@@ -7,6 +7,8 @@ const ipfs = process.env.NEXT_OUTPUT === "export";
 const nextConfig: NextConfig = {
   // @quietodds/lib ships TypeScript source (shared with the relayer and scripts).
   transpilePackages: ["@quietodds/lib"],
+  // The Playwright stack builds into its own folder (e2e/stack.ts).
+  ...(process.env.NEXT_DIST_DIR ? { distDir: process.env.NEXT_DIST_DIR } : {}),
   // A fixed build id, so the same commit exports byte-identical files (and the same CID).
   generateBuildId: async () => "quietodds",
   ...(ipfs

@@ -12,7 +12,8 @@
     "pp-e2e": "tsx pp-e2e.ts",
     "rebalance": "tsx rebalance.ts",
     "markets": "tsx markets.ts",
-    "verify-report": "node verification-report.mjs"
+    "verify-report": "node verification-report.mjs",
+    "self-submit": "tsx self-submit-e2e.ts"
   },
   "dependencies": {
     "@anon-rpc/browser-harness": "^0.4.0",

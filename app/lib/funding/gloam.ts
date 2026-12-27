@@ -13,7 +13,7 @@
 import { parseAbi, type Account, type Address, type Chain, type Hex, type PublicClient, type Transport, type WalletClient } from "viem";
 import { ASSET, gloamCashOutBody, gloamFundBody, type GloamIntoGloam, type GloamIntoQuietOdds, type GloamUnshield } from "@quietodds/lib";
 import { CHAIN, DEPLOYMENT } from "@/lib/contract";
-import { relayer, relayedSpend, type Account as PrivateAccount, type Step } from "@/lib/private";
+import { relayer, privateSpend, type Account as PrivateAccount, type Step } from "@/lib/private";
 import type { FundingSource, ShieldNote, SourceBalance } from "./types";
 
 type Wallet = WalletClient<Transport, Chain, Account>;
@@ -241,7 +241,7 @@ export async function connectGloam(wallet: Wallet, client: PublicClient): Promis
         commitment: note.commitmentField.toString(), amount: amount.toString(), asset: BigInt(USDC).toString(), secret: note.secretField.toString(),
       } as never);
       // A private QuietOdds withdraw of amount + fee to the drop (proves the spend too).
-      const w = await relayedSpend({ account, asset: ASSET.USDC, amount: amount + f.cashOut, action: { type: "withdraw", recipient: target }, onStep });
+      const w = await privateSpend({ account, asset: ASSET.USDC, amount: amount + f.cashOut, action: { type: "withdraw", recipient: target }, onStep });
       onStep?.("relay");
       const res = await relayer.gloamCashOut(gloamCashOutBody(into, proofBytes as Hex, ticket));
       if (res.status !== "success") throw new Error(`Gloam deposit reverted: ${res.txHash}. Your funds wait at ${target}; try again.`);

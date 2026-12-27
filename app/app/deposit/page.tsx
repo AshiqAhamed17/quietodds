@@ -9,7 +9,8 @@ import { ActionStatus, useAction } from "@/components/ActionStatus";
 import { PrivateGate } from "@/components/PrivateGate";
 import { usePrivateAccount } from "@/components/PrivateAccount";
 import { DEPLOYMENT, erc20Abi, explorerAddress, shieldedPoolAbi } from "@/lib/contract";
-import { relayedSpend } from "@/lib/private";
+import { privateSpend } from "@/lib/private";
+import { SubmitVia, useSubmitter } from "@/components/SubmitVia";
 import { nextShieldNote } from "@/lib/funding";
 import { AmountInput, TokenPicker } from "@/components/Token";
 import { PrivacyPoolsFund } from "@/components/PrivacyPoolsFund";
@@ -219,19 +220,21 @@ function AddressWithdraw() {
   const [amount, setAmount] = useState("");
   const [to, setTo] = useState("");
   const { state, run } = useAction();
+  const { submitter } = useSubmitter();
   const a = ASSETS[asset];
 
   const withdraw = () =>
     run(async (onStep) => {
       if (!isAddress(to)) throw new Error("Enter the address to withdraw to");
-      const r = await relayedSpend({
+      const r = await privateSpend({
         account: acct,
+        submit: submitter(),
         asset: a.id,
         amount: amount.trim() === "" || amount === "max" ? "max" : parseUnits(amount, a.decimals),
         action: { type: "withdraw", recipient: to as Address },
         onStep,
       });
-      return { txHash: r.txHash, summary: `Sent ${fmt(r.amount, a.decimals)} ${a.label} to ${to.slice(0, 8)}…; relayer fee ${fmt(r.fee, a.decimals)}.` };
+      return { txHash: r.txHash, summary: `Sent ${fmt(r.amount, a.decimals)} ${a.label} to ${to.slice(0, 8)}…; ${r.self ? "sent from your wallet" : `relayer fee ${fmt(r.fee, a.decimals)}`}.` };
     });
 
   return (
@@ -252,6 +255,7 @@ function AddressWithdraw() {
       <button className="btn primary" onClick={() => void withdraw()} disabled={state.busy}>
         {state.busy ? "Working…" : `Withdraw ${a.label}`}
       </button>
+      <SubmitVia what="withdrawal" />
       <p className="hint">
         The relayer sends it, so your depositing wallet never appears. The recipient and fee are bound into the proof: the
         relayer can&apos;t redirect the funds.

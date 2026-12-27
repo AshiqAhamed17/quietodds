@@ -251,7 +251,7 @@ What is **not** covered, honestly:
 
 - **One note per spend.** There is no 2-input join-split, so an action can use at most your largest note minus the fee. The app says so up front.
 - **Anonymity set.** Testnet pool with few users. Deposit and withdrawal amounts and timing can still be matched by an observer. The delayed bet queue and batches help, but don't remove this.
-- **Relayer.** It can't steal or redirect (everything is bound in the proof), but it can refuse to relay. Anyone can run one, but there is no self-submit button in the UI yet.
+- **Relayer.** It can't steal or redirect (everything is bound in the proof), but it can refuse to relay. Anyone can run one. If it is down or can't send, the app offers to send the action from your own wallet (no fee, you pay the gas), but then that wallet shows as the sender.
 - **Resolution.** ESPN is a single data source. The fallback is cancel and refund. CRE runs as `simulate --broadcast`, not a deployed DON.
 - **Curated markets.** Only the owner creates markets.
 - **Thin pool.** The testnet pool is thin, so batch slippage is set to 5% (the contract default is 1%).
@@ -290,7 +290,7 @@ Toolchain: Node 24, Foundry, Nargo 1.0.0-beta.25 with bb, Bun (for CRE) and Lean
 
 ## Roadmap
 
-- **Hardening for real funds:** a self-submit fallback when the relayer is down and two-input join-splits (deposit caps, a pause that never blocks exits and a resolver timelock are live in v3).
+- **Hardening for real funds:** two-input join-splits (deposit caps, a pause that never blocks exits, a resolver timelock and a send-it-yourself fallback when the relayer is down are live in v3).
 - **Trustless results:** CRE on the Chainlink DON, two data sources per market and a dispute window.
 - **Full redesign**, then an audit and a capped mainnet launch.
 - **Later:** Lean proofs on the real Noir code (Lampe) and a native version on Aztec.

@@ -5,7 +5,7 @@ import { useAccount } from "wagmi";
 import { ASSET } from "@quietodds/lib";
 import { usePrivateAccount } from "./PrivateAccount";
 import { betQueue, type QueuedBet } from "@/lib/betQueue";
-import { relayedSpend } from "@/lib/private";
+import { privateSpend } from "@/lib/private";
 import { explorerTx } from "@/lib/contract";
 import { usdc } from "@/lib/format";
 
@@ -42,7 +42,8 @@ export function BetQueueRunner() {
     if (!due) return;
     running.current.add(due.id);
     betQueue.update(address, due.id, { status: "betting", detail: "proving in your browser…" });
-    relayedSpend({
+    // Runs unattended, so always through the relayer (no wallet prompt).
+    privateSpend({
       account: acct,
       asset: ASSET.USDC,
       amount: BigInt(due.amount),

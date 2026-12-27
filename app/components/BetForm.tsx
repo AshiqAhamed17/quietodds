@@ -6,7 +6,8 @@ import { ASSET } from "@quietodds/lib";
 import { usePrivateAccount } from "./PrivateAccount";
 import { PrivateGate } from "./PrivateGate";
 import { ActionStatus, useAction } from "./ActionStatus";
-import { relayedSpend } from "@/lib/private";
+import { privateSpend } from "@/lib/private";
+import { SubmitVia, useSubmitter } from "./SubmitVia";
 import { usdc } from "@/lib/format";
 import type { MarketView } from "@/hooks/useMarkets";
 
@@ -17,6 +18,7 @@ export function BetForm({ m, onDone }: { m: MarketView; onDone?: () => void }) {
   const [side, setSide] = useState(0);
   const [amount, setAmount] = useState("1");
   const { state, run } = useAction();
+  const { self, submitter } = useSubmitter();
 
   let stake = 0n;
   try {
@@ -31,15 +33,16 @@ export function BetForm({ m, onDone }: { m: MarketView; onDone?: () => void }) {
 
   const bet = () =>
     run(async (onStep) => {
-      const r = await relayedSpend({
+      const r = await privateSpend({
         account: acct,
+        submit: submitter(),
         asset: ASSET.USDC,
         amount: stake,
         action: { type: "bet", market: m.id, side: BigInt(side) },
         onStep,
       });
       onDone?.();
-      return { txHash: r.txHash, summary: `Bet ${usdc(r.amount)} on ${m.outcomes[side]}. Relayer fee ${usdc(r.fee)}.` };
+      return { txHash: r.txHash, summary: `Bet ${usdc(r.amount)} on ${m.outcomes[side]}. ${r.self ? "Sent from your wallet." : `Relayer fee ${usdc(r.fee)}.`}` };
     });
 
   return (
@@ -63,12 +66,13 @@ export function BetForm({ m, onDone }: { m: MarketView; onDone?: () => void }) {
             <b>{usdc(ifWin)}</b>
           </div>
           <div className="kv">
-            <span>Relayer fee</span>
-            <b>~$0.05</b>
+            <span>{self ? "Gas" : "Relayer fee"}</span>
+            <b>{self ? "paid by your wallet" : "~$0.05"}</b>
           </div>
           <button className="btn primary" onClick={() => void bet()} disabled={state.busy || stake <= 0n}>
             {state.busy ? "Working…" : `Bet ${amount || 0} USDC on ${m.outcomes[side]}`}
           </button>
+          <SubmitVia what="bet" />
           <p className="hint">
             Your wallet never signs this. The proof hides which note paid; the chain only learns the side and the amount.
           </p>

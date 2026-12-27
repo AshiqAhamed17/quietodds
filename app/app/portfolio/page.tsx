@@ -13,6 +13,7 @@ import { BetQueueList } from "@/components/BetQueue";
 import { useState } from "react";
 import { explorerTx } from "@/lib/contract";
 import { Token, TokenIcon, type TokenSymbol } from "@/components/Token";
+import { SubmitVia } from "@/components/SubmitVia";
 
 export default function PortfolioPage() {
   const { isConnected } = useAccount();
@@ -157,6 +158,7 @@ function Holdings() {
                 <span className="pf-count mono">{positions.length}</span>
               </div>
               <p className="hint">Winning and refunded bets are claimed privately: the payout becomes a new hidden note.</p>
+              <SubmitVia what="claim" />
               {positions.length === 0 ? (
                 <p className="pf-empty">
                   No open bets. <Link href="/markets">Pick a market</Link>

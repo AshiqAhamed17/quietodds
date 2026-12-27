@@ -73,6 +73,19 @@ The end-to-end run (`npx tsx gloam-spike.ts e2e`) through the relayer's `/gloam-
 
 The account's Gloam scan then finds the 0.5 USDC as a received payment.
 
+## v3 run and self-submit (December 2026)
+
+The v3 contracts (deposit caps, resolver timelock). Script outputs are in [`deployments/e2e-sepolia.json`](../deployments/e2e-sepolia.json).
+
+| Step | Tx |
+|---|---|
+| CRE resolves the E2E replay market (Arsenal) | [0xef55…26ea](https://sepolia.etherscan.io/tx/0xef557bf371b63b6d92b11251b5dfda141515399ebbf7397e2d7551bea55226ea) |
+| Rahul claims 9.9 USDC privately (relayed) | [0x4a12…26fc](https://sepolia.etherscan.io/tx/0x4a1263509058fa89318a92a7a973a90332fb85f831bb5567689f82fad3f126fc) |
+| Rahul withdraws 9.7 USDC to a fresh address (relayed) | [0xfc37…8b64](https://sepolia.etherscan.io/tx/0xfc374ab92372d231f4b3222a7efec0dd2ab47c39c32907d800204c472e7b8b64) |
+| **No relayer:** Rahul withdraws his last 3.95 USDC to a fresh address, sent from his own wallet with fee 0 (`npm run self-submit -w scripts`) | [0x0355…c3da](https://sepolia.etherscan.io/tx/0x0355ab0cc786365bcd1024cc51eb03523a773735ad784306b4666634d022c3da) |
+
+The last one is what the app's "Send from my wallet" fallback does. Its sender is Rahul's wallet, which is the privacy cost.
+
 ## Typical Sepolia gas
 
 | Action | Gas |

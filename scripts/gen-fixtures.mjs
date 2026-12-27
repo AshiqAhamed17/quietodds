@@ -13,6 +13,8 @@
 //   leaf 7  Priya withdraws 48 of her change to 0xcafe       (withdraw_priya)
 //   -- alternative branch: market 1 cancelled after leaf 5 --
 //           Arjun redeems his position 1:1 as a refund       (redeem_arjun_refund)
+//   -- alternative leaf 7: no relayer --
+//           Priya withdraws all 49 herself from SELF, fee 0  (withdraw_priya_self)
 //
 // The batch story (`node gen-fixtures.mjs batch`) starts from a fresh pool whose
 // BatchSwapper opened batch 1 (USDC->WETH) and batch 2 (WETH->USDC):
@@ -37,6 +39,7 @@
 // BATCH1_OUT/BATCH2_OUT are what the test pool returns. If the test pool or
 // the hook changes, BatchSwapper.t.sol fails loudly; re-measure and regenerate.
 // Output: contracts/test/fixtures/<name>.json  { proof, publicInputs, ctx }
+// `node gen-fixtures.mjs core withdraw_priya_self` proves only that fixture.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -53,9 +56,14 @@ const hex = (v) => "0x" + BigInt(v).toString(16).padStart(64, "0");
 const USDC = (n) => BigInt(Math.round(n * 1e6));
 export const RELAYER = 0xbeefn;
 export const RECIPIENT = 0xcafen;
+/** Priya's own wallet when she submits without a relayer. */
+export const SELF = 0x5e1fn;
+const ONLY = process.argv[3];
 const MARKET = 1n;
 
-function save(name, result, ctx) {
+function save(name, run, ctx) {
+  if (ONLY && name !== ONLY) return;
+  const result = run();
   const ctxHex = Object.fromEntries(Object.entries(ctx).map(([k, v]) => [k, hex(v)]));
   writeFileSync(join(OUT, `${name}.json`), JSON.stringify({ ...result, ctx: ctxHex }, null, 2) + "\n");
   console.log(`wrote ${name}.json`);
@@ -63,7 +71,7 @@ function save(name, result, ctx) {
 
 const note = (nullifier, secret) => ({ nullifier, secret, pc: precommitment(nullifier, secret) });
 
-function spendProof(name, leaves, { asset = ASSET.USDC, index, amount, owner, change, changeNote, publicAmount, action, p1, p2, outPc, fee, recipient }) {
+function spendProof(name, leaves, { asset = ASSET.USDC, index, amount, owner, change, changeNote, publicAmount, action, p1, p2, outPc, fee, recipient, relayer = RELAYER }) {
   const path = merklePath(leaves, index);
   const witness = {
     amount, nullifier: owner.nullifier, secret: owner.secret,
@@ -76,9 +84,9 @@ function spendProof(name, leaves, { asset = ASSET.USDC, index, amount, owner, ch
     public_amount: publicAmount,
     action_type: action, action_param1: p1, action_param2: p2,
     out_precommitment: outPc,
-    relayer: RELAYER, fee, recipient,
+    relayer, fee, recipient,
   };
-  save(name, prove("spend", witness, name), {
+  save(name, () => prove("spend", witness, name), {
     changeCommitment: witness.change_commitment,
     outPrecommitment: outPc,
   });
@@ -102,7 +110,7 @@ function redeemProof(name, leaves, { index, stake, side, owner, num, den, anySid
     out_commitment: outCommitment,
     relayer: RELAYER, fee,
   };
-  save(name, prove("redeem", witness, name), { payout, outCommitment });
+  save(name, () => prove("redeem", witness, name), { payout, outCommitment });
   return outCommitment;
 }
 
@@ -156,6 +164,15 @@ leaves.push(redeemProof("redeem_priya_win", leaves, {
   num: USDC(128.7), den: USDC(50), anySide: 0n, requiredSide: 0n, outNote: priyaWinnings, fee: USDC(0.5),
 }));
 
+// Alternative leaf 7: the relayer is down, so Priya submits from her own
+// wallet. The proof names her address as relayer and the fee is 0.
+spendProof("withdraw_priya_self", leaves, {
+  index: 1, amount: USDC(49), owner: priyaChange,
+  change: 0n, changeNote: priyaChange2,
+  publicAmount: USDC(49), action: ACTION.WITHDRAW, p1: 0n, p2: 0n, outPc: 0n,
+  fee: 0n, recipient: RECIPIENT, relayer: SELF,
+});
+
 // leaf 7: Priya withdraws 48 of her 49 change to RECIPIENT, 1 USDC fee.
 leaves.push(spendProof("withdraw_priya", leaves, {
   index: 1, amount: USDC(49), owner: priyaChange,
@@ -193,7 +210,7 @@ function ticketRedeemProof(name, leaves, { index, batch, amountIn, owner, num, d
     out_commitment: outCommitment,
     relayer: RELAYER, fee,
   };
-  save(name, prove("redeem", witness, name), { payout, outCommitment });
+  save(name, () => prove("redeem", witness, name), { payout, outCommitment });
   return outCommitment;
 }
 

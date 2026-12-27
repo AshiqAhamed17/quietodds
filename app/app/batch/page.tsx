@@ -13,7 +13,8 @@ import { PrivateGate } from "@/components/PrivateGate";
 import { usePrivateAccount } from "@/components/PrivateAccount";
 import { RedeemRow } from "@/components/RedeemRow";
 import { DEPLOYMENT, batchSwapperAbi, explorerAddress } from "@/lib/contract";
-import { relayedSpend } from "@/lib/private";
+import { privateSpend } from "@/lib/private";
+import { SubmitVia, useSubmitter } from "@/components/SubmitVia";
 import { useRelayFee } from "@/hooks/useRelayFee";
 import { AmountInput, TokenIcon } from "@/components/Token";
 
@@ -54,6 +55,7 @@ export default function BatchPage() {
                 {tickets.map((n) => (
                   <RedeemRow key={n.leafIndex} note={n} onDone={(summary, tx) => setRecent((x) => [{ summary, tx }, ...x])} />
                 ))}
+                <SubmitVia what="redeem" />
               </div>
             )}
           </PrivateGate>
@@ -117,7 +119,9 @@ function BatchCard({ d }: { d: (typeof DIRECTIONS)[number] }) {
   // A join spends one note, so what matters is the biggest note, not the total.
   const notes = spendableNotes(acct.notes, d.asset).map((n) => (n.data.kind === "balance" ? n.data.amount : 0n));
   const largest = notes[0] ?? 0n;
-  const fee = useRelayFee("batchJoin", d.asset);
+  const { self, submitter } = useSubmitter();
+  const relayFee = useRelayFee("batchJoin", d.asset);
+  const fee = self ? 0n : relayFee;
   const maxJoin = largest > fee ? largest - fee : 0n;
   const tooSmall = acct.scan.phase === "done" && maxJoin < d.min;
   let parsed: bigint | null = null;
@@ -138,8 +142,9 @@ function BatchCard({ d }: { d: (typeof DIRECTIONS)[number] }) {
   const doJoin = () =>
     join.run(async (onStep) => {
       if (id === undefined) throw new Error("Batch not loaded yet");
-      const r = await relayedSpend({
+      const r = await privateSpend({
         account: acct,
+        submit: submitter(),
         asset: d.asset,
         amount: parseUnits(amount, d.inDec),
         action: { type: "batchJoin", batch: id },
@@ -244,6 +249,7 @@ function BatchCard({ d }: { d: (typeof DIRECTIONS)[number] }) {
           <button className="btn primary" onClick={() => void doJoin()} disabled={join.state.busy || tooSmall || !!amountError}>
             {join.state.busy ? "Working…" : `Join privately`}
           </button>
+          <SubmitVia what="batch join" />
           <ActionStatus state={join.state} />
           {ready && (
             <>

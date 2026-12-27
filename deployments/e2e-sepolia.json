@@ -59,5 +59,11 @@
   "closeTime": "1798210524",
   "freshAddress": "0x653A255f328ecBe5F91618886FB8Fcbd730e1d14",
   "freshBalance": "9700000",
-  "completedAt": "2026-12-26T05:44:29.198Z"
+  "completedAt": "2026-12-26T05:44:29.198Z",
+  "selfSubmit": {
+    "step": "rahul: withdraw 3.95 USDC to fresh 0x00F6D8D44528d102DF2c8A71406CF71a7E676E15, sent from his own wallet (no relayer, fee 0)",
+    "tx": "0x0355ab0cc786365bcd1024cc51eb03523a773735ad784306b4666634d022c3da",
+    "gasUsed": "4980666",
+    "freshBalance": "3950000"
+  }
 }

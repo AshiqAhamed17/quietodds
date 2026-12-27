@@ -6,8 +6,10 @@
 ///   2. prove  - build the witness and prove it in this browser (bb.js)
 ///   3. relay  - send proof + public inputs to the relayer, which pays the gas
 /// The proof binds the relayer's address and fee, so the relayer can only
-/// submit exactly what the user built, or refuse.
-import { formatUnits, type PublicClient } from "viem";
+/// submit exactly what the user built, or refuse. If the relayer is down, the
+/// user can send it from their own wallet instead (relayer = that wallet,
+/// fee 0), at the cost of the wallet appearing as the sender.
+import { formatUnits, type PublicClient, type WalletClient } from "viem";
 import {
   ASSET,
   buildRedeem,
@@ -16,8 +18,12 @@ import {
   batchSwapperAbi,
   redeemBody,
   relayerApi,
+  RelayerHttpError,
+  selfRelay,
   spendBody,
   spendableNotes,
+  submitRedeem,
+  submitSpend,
   ticketTerms,
   TAG,
   type Keys,
@@ -52,6 +58,8 @@ export const STEP_LABEL: Record<Step, string> = {
   relay: "Relayer is submitting",
   done: "Done",
 };
+/// The "relay" step when the user sends it from their own wallet.
+export const SELF_SEND_LABEL = "Confirm in your wallet; it sends the transaction";
 
 export interface Account {
   keys: Keys | null;
@@ -63,6 +71,36 @@ export interface Account {
 export interface Done extends RelayResult {
   fee: bigint;
   amount: bigint;
+  /** Sent from the user's own wallet rather than the relayer. */
+  self: boolean;
+}
+
+/** Who sends the transaction: the relayer (default), or the user's own wallet. */
+export type Submitter = { kind: "relayer" } | { kind: "self"; wallet: WalletClient; client: PublicClient };
+const RELAYER: Submitter = { kind: "relayer" };
+
+/** The relayer is down or couldn't send: the UI offers sending from the wallet. */
+export class RelayerUnavailable extends Error {}
+
+/** A relayer call; network failures and 5xx become RelayerUnavailable. 4xx (bad proof, spent note) pass through. */
+async function viaRelayer<T>(call: () => Promise<T>): Promise<T> {
+  try {
+    return await call();
+  } catch (e) {
+    if (e instanceof RelayerHttpError && e.status < 500) throw e;
+    const why = e instanceof Error ? e.message : String(e);
+    throw new RelayerUnavailable(`The relayer couldn't send this (${why.slice(0, 120)}). You can send it from your wallet instead.`);
+  }
+}
+
+/** The relayer address and fee a proof binds, for this submitter. */
+async function binding(submit: Submitter, feeOf: (q: RelayQuote) => bigint) {
+  if (submit.kind === "self") {
+    if (!submit.wallet.account) throw new Error("Connect a wallet to send this yourself");
+    return selfRelay(submit.wallet.account.address);
+  }
+  const q = await viaRelayer(() => relayer.quote());
+  return { relayer: q.relayer, fee: feeOf(q) };
 }
 
 const fmtAsset = (asset: bigint) => (asset === ASSET.USDC ? "USDC" : "WETH");
@@ -76,21 +114,24 @@ export function spendFee(q: RelayQuote, action: SpendAction["type"], asset: bigi
 }
 
 /**
- * One relayed spend from a single private note. `amount: "max"` spends the
- * whole largest note (less the fee), e.g. for a full withdrawal.
+ * One private spend from a single note, sent by the relayer unless `submit`
+ * says otherwise. `amount: "max"` spends the whole largest note (less the
+ * fee), e.g. for a full withdrawal.
  */
-export async function relayedSpend(p: {
+export async function privateSpend(p: {
   account: Account;
   asset: bigint;
   amount: bigint | "max";
   action: SpendAction;
+  submit?: Submitter;
   onStep?: (s: Step) => void;
 }): Promise<Done> {
   const { account } = p;
+  const submit = p.submit ?? RELAYER;
   if (!account.keys) throw new Error("Unlock your private account first");
   p.onStep?.("sync");
-  const [q, fresh] = await Promise.all([relayer.quote(), account.sync()]);
-  const fee = spendFee(q, p.action.type, p.asset);
+  const [bind, fresh] = await Promise.all([binding(submit, (q) => spendFee(q, p.action.type, p.asset)), account.sync()]);
+  const { fee } = bind;
   const notes = spendableNotes(fresh.notes, p.asset);
   if (notes.length === 0) throw new Error(`No private ${fmtAsset(p.asset)}. Deposit first.`);
   const largest = notes[0].data.kind === "balance" ? notes[0].data.amount : 0n;
@@ -111,8 +152,7 @@ export async function relayedSpend(p: {
     note,
     tree: fresh.tree,
     publicAmount: amount,
-    fee,
-    relayer: q.relayer,
+    ...bind,
     action: p.action,
     changeIndex,
   });
@@ -121,11 +161,14 @@ export async function relayedSpend(p: {
   const { proof } = await (await getProver()).prove("spend", plan.inputs);
 
   p.onStep?.("relay");
-  const res = await relayer.spend(spendBody(plan, proof));
+  const res =
+    submit.kind === "self"
+      ? await submitSpend(submit.client, submit.wallet, DEPLOYMENT.pool, plan, proof)
+      : await viaRelayer(() => relayer.spend(spendBody(plan, proof)));
   if (res.status !== "success") throw new Error(`Transaction reverted: ${res.txHash}`);
   p.onStep?.("done");
   void account.rescan();
-  return { ...res, fee, amount };
+  return { ...res, fee, amount, self: submit.kind === "self" };
 }
 
 /** What the contract will plug into a redeem proof for this note, or null if not redeemable yet. */
@@ -166,32 +209,34 @@ export function redeemPreview(note: OwnedNote, t: RedeemTerms): { ok: boolean; p
   return { ok: false, payout: 0n, asset };
 }
 
-/** Claims a winning/refunded position or redeems a batch ticket, via the relayer. */
-export async function relayedRedeem(p: {
+/** Claims a winning/refunded position or redeems a batch ticket, via the relayer unless `submit` says otherwise. */
+export async function privateRedeem(p: {
   account: Account;
   client: PublicClient;
   leafIndex: number;
+  submit?: Submitter;
   onStep?: (s: Step) => void;
 }): Promise<Done> {
   const { account } = p;
+  const submit = p.submit ?? RELAYER;
   if (!account.keys) throw new Error("Unlock your private account first");
   p.onStep?.("sync");
-  const [q, fresh] = await Promise.all([relayer.quote(), account.sync()]);
+  const fresh = await account.sync();
   const note = fresh.notes.find((n) => n.leafIndex === p.leafIndex && !n.spent);
   if (!note) throw new Error("That note is already spent");
   const terms = await redeemTermsFor(p.client, note);
   if (!terms) throw new Error("Not settled yet");
   const { ok, payout, asset } = redeemPreview(note, terms);
   if (!ok) throw new Error("This position is on the losing side");
-  const fee = BigInt(asset === ASSET.USDC ? q.fees.redeem.usdc : q.fees.redeem.weth);
+  const bind = await binding(submit, (q) => BigInt(asset === ASSET.USDC ? q.fees.redeem.usdc : q.fees.redeem.weth));
+  const { fee } = bind;
   if (payout <= fee) throw new Error("Payout is smaller than the relayer fee");
   const plan = await buildRedeem({
     keys: account.keys,
     note,
     tree: fresh.tree,
     terms,
-    fee,
-    relayer: q.relayer,
+    ...bind,
     outIndex: account.reserveIndices(fresh.notes, 1),
   });
 
@@ -199,11 +244,14 @@ export async function relayedRedeem(p: {
   const { proof } = await (await getProver()).prove("redeem", plan.inputs);
 
   p.onStep?.("relay");
-  const res = await relayer.redeem(redeemBody(plan, proof));
+  const res =
+    submit.kind === "self"
+      ? await submitRedeem(submit.client, submit.wallet, DEPLOYMENT.pool, plan, proof)
+      : await viaRelayer(() => relayer.redeem(redeemBody(plan, proof)));
   if (res.status !== "success") throw new Error(`Transaction reverted: ${res.txHash}`);
   p.onStep?.("done");
   void account.rescan();
-  return { ...res, fee, amount: payout - fee };
+  return { ...res, fee, amount: payout - fee, self: submit.kind === "self" };
 }
 
 export { TAG };

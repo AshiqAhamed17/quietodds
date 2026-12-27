@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-25T14:48:12.435Z",
-  "commit": "7dfb9277ba2cf72449e25e8100405e10a54e49dc",
+  "generatedAt": "2026-12-27T05:30:04.199Z",
+  "commit": "4c6d647c45f0201ba9e03dba19abf2af9edb839a",
   "tools": {
     "nargo": "1.0.0-beta.25",
     "forge": "1.7.1",
@@ -105,7 +105,7 @@
   },
   "noir": {
     "ok": true,
-    "seconds": 1.2,
+    "seconds": 1.3,
     "suites": [
       {
         "name": "quietodds",
@@ -273,7 +273,7 @@
   },
   "forge": {
     "ok": true,
-    "seconds": 9.2,
+    "seconds": 6,
     "suites": [
       {
         "name": "BatchSwapperTest",
@@ -1035,6 +1035,16 @@
             "kind": "unit"
           },
           {
+            "name": "test_selfSubmitProofOnlyFromThatWallet",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
+            "name": "test_selfSubmitWithoutFee",
+            "pass": true,
+            "kind": "unit"
+          },
+          {
             "name": "test_spendGas",
             "pass": true,
             "kind": "unit"
@@ -1141,9 +1151,9 @@
         ]
       }
     ],
-    "passed": 150,
+    "passed": 152,
     "failed": 0,
-    "total": 150
+    "total": 152
   },
   "cre": {
     "ok": true,

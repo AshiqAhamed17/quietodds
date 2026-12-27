@@ -216,6 +216,42 @@ contract ShieldedPoolTest is Test {
         assertEq(usdc.balanceOf(recipient), 48e6);
     }
 
+    // --- self-submit (no relayer) --------------------------------------------
+
+    /// With the relayer down, a user proves with their own address as relayer
+    /// and fee 0, then sends the transaction from that wallet.
+    function test_selfSubmitWithoutFee() public {
+        _bothBet();
+        vm.warp(closeTime);
+        vm.prank(resolver);
+        markets.resolve(1, 0);
+        _redeem("redeem_priya_win");
+
+        (bytes memory proof, bytes32[] memory pi) = _fixture("withdraw_priya_self");
+        ShieldedPool.SpendArgs memory a = _spendArgs(pi);
+        assertEq(a.relayer, address(0x5e1f));
+        assertEq(a.fee, 0);
+        vm.prank(address(0x5e1f));
+        pool.spend(a, proof, "", "");
+        assertEq(usdc.balanceOf(recipient), 49e6);
+        assertEq(usdc.balanceOf(address(0x5e1f)), 0);
+    }
+
+    /// The proof names the self-submitter, so nobody else can send it, the
+    /// relayer included.
+    function test_selfSubmitProofOnlyFromThatWallet() public {
+        _bothBet();
+        vm.warp(closeTime);
+        vm.prank(resolver);
+        markets.resolve(1, 0);
+        _redeem("redeem_priya_win");
+
+        (bytes memory proof, bytes32[] memory pi) = _fixture("withdraw_priya_self");
+        vm.prank(relayer);
+        vm.expectRevert(ShieldedPool.WrongRelayer.selector);
+        pool.spend(_spendArgs(pi), proof, "", "");
+    }
+
     // --- spend: bet ----------------------------------------------------------
 
     function test_privateBet() public {

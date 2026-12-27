@@ -7,7 +7,8 @@ import { ASSET, type OwnedNote } from "@quietodds/lib";
 import { usePrivateAccount } from "./PrivateAccount";
 import { ActionStatus, useAction } from "./ActionStatus";
 import { DEPLOYMENT, batchSwapperAbi } from "@/lib/contract";
-import { redeemPreview, redeemTermsFor, relayedRedeem } from "@/lib/private";
+import { privateRedeem, redeemPreview, redeemTermsFor } from "@/lib/private";
+import { useSubmitter } from "./SubmitVia";
 import { usdc, weth } from "@/lib/format";
 import type { MarketView } from "@/hooks/useMarkets";
 
@@ -27,6 +28,7 @@ export function RedeemRow({
   const client = usePublicClient();
   const acct = usePrivateAccount();
   const { state, run } = useAction();
+  const { submitter } = useSubmitter();
   const { data: terms, isLoading } = useQuery({
     queryKey: ["terms", note.leafIndex, note.data.kind === "position" ? market?.status : 0],
     queryFn: () => redeemTermsFor(client!, note),
@@ -61,8 +63,8 @@ export function RedeemRow({
   const preview = terms ? redeemPreview(note, terms) : null;
   const claim = () =>
     run(async (onStep) => {
-      const r = await relayedRedeem({ account: acct, client: client!, leafIndex: note.leafIndex, onStep });
-      const summary = `Received ${money(r.amount, preview!.asset)} as a private note (fee ${money(r.fee, preview!.asset)}).`;
+      const r = await privateRedeem({ account: acct, client: client!, leafIndex: note.leafIndex, submit: submitter(), onStep });
+      const summary = `Received ${money(r.amount, preview!.asset)} as a private note (${r.self ? "sent from your wallet" : `fee ${money(r.fee, preview!.asset)}`}).`;
       onDone?.(summary, r.txHash);
       return { txHash: r.txHash, summary };
     });

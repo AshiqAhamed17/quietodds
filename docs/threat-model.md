@@ -24,7 +24,7 @@ What QuietOdds protects, who could attack it, and where the limits are. This cov
   - **Steal or redirect funds.** The recipient, relayer address, fee, action, market and side are all public inputs to the proof. Changing any of them makes the proof invalid.
   - **Replay a spend.** Nullifiers are stored on chain.
 - **Can:**
-  - **Refuse to relay (censorship).** Mitigation: the relayer is a stateless open-source service that anyone can run. A proof can be sent by any address, and the pool doesn't care who submits it. There is no self-submit button in the UI yet.
+  - **Refuse to relay (censorship).** Mitigation: the relayer is a stateless open-source service that anyone can run. If the relayer is down or can't send, the app offers to send the action from the user's own wallet: the proof names that wallet as relayer with fee 0, so only it can submit. The cost is privacy: that wallet shows as the sender, which links it to the action (and to deposits made from it). The app says so before the user switches, and never remembers the choice.
   - **See the proof's public inputs** (amount, market, side) and the requester's IP. It doesn't keep IP logs and rate-limits by IP in memory only. The amount, market and side become public on chain anyway.
 
 ### RPC node

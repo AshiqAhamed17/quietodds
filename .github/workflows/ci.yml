@@ -68,7 +68,7 @@ jobs:
       - run: bun test
 
   app:
-    name: App (lint + build)
+    name: App (lint + build + IPFS export)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,6 +79,8 @@ jobs:
       - run: npm ci
       - run: npm run lint -w app
       - run: npm run build -w app
+      # The IPFS export must build too (no server routes, no dynamic segments).
+      - run: npm run build:ipfs -w app
 
   lean:
     name: Lean proofs

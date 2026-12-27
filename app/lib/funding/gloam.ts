@@ -6,13 +6,13 @@
 /// a cash-out lands in their own Gloam address. The SDK (snarkjs, a few MB of
 /// proving keys from gloam.trade) is imported only when the user opens this.
 ///
-/// Reads: Gloam's history comes from /api/gloam-snapshot (cached, root-checked),
+/// Reads: Gloam's history comes from the relayer's /gloam-snapshot (cached, root-checked),
 /// newer blocks through the app's Anon-RPC client. Proving keys and relays: the
 /// Gloam SDK fetches the keys from gloam.trade; our relayer sends the calls.
 
 import { parseAbi, type Account, type Address, type Chain, type Hex, type PublicClient, type Transport, type WalletClient } from "viem";
 import { ASSET, gloamCashOutBody, gloamFundBody, type GloamIntoGloam, type GloamIntoQuietOdds, type GloamUnshield } from "@quietodds/lib";
-import { CHAIN, DEPLOYMENT } from "@/lib/contract";
+import { CHAIN, DEPLOYMENT, RELAYER_URL } from "@/lib/contract";
 import { relayer, privateSpend, type Account as PrivateAccount, type Step } from "@/lib/private";
 import type { FundingSource, ShieldNote, SourceBalance } from "./types";
 
@@ -126,7 +126,7 @@ export async function connectGloam(wallet: Wallet, client: PublicClient): Promis
 
   let snapshot: Snapshot | null = null;
   async function history(): Promise<Snapshot> {
-    const res = await fetch("/api/gloam-snapshot");
+    const res = await fetch(`${RELAYER_URL}/gloam-snapshot`);
     if (!res.ok) throw new Error("Couldn't load Gloam's history. Try again in a minute.");
     const body = await res.json();
     const cached = { events: reviveEvents(body.events), tree: body.tree };

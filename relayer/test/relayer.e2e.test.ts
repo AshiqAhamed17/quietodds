@@ -23,6 +23,7 @@ import { Prover } from "@quietodds/lib/prover";
 import { defaultFees } from "../src/config.ts";
 import { createRelayer } from "../src/relayer.ts";
 import { createApp } from "../src/server.ts";
+import { createPublicReads } from "../src/public.ts";
 
 const PORT = 8611;
 const RPC = `http://127.0.0.1:${PORT}`;
@@ -56,6 +57,9 @@ let gloamBridge: Address;
 let board: Address;
 let mockGloam: ReturnType<typeof artifact>;
 let mockBoard: ReturnType<typeof artifact>;
+const uniswapCalls: { url: string; key: string; body: string }[] = [];
+let get: (path: string) => Promise<Response>;
+let postRaw: (path: string, body: unknown) => Promise<Response>;
 
 const transport = http(RPC);
 const pub = createPublicClient({ chain: foundry, transport });
@@ -119,7 +123,19 @@ beforeAll(async () => {
     fees: { ...defaultFees, spendGas: 1n, redeemGas: 1n, ppFundGas: 1n, gloamFundGas: 1n, gloamCashOutGas: 1n }, // fee = the 0.05 USDC floor
     log: () => {},
   });
-  const app = createApp(relayer, { submitLimitPerMinute: 100 }); // one test client sends every request
+  const reads = createPublicReads({
+    deployment: { pool: dep.ShieldedPool, deployBlock: BigInt(dep.deployBlock), publicRpc: RPC } as never,
+    chain: foundry,
+    uniswapKey: "test-key",
+    fetchFn: async (url, init) => {
+      uniswapCalls.push({ url: String(url), key: (init?.headers as Record<string, string>)["x-api-key"], body: String(init?.body) });
+      return new Response(JSON.stringify({ routing: "CLASSIC" }), { status: 200 });
+    },
+  });
+  const app = createApp(relayer, { submitLimitPerMinute: 100, reads }); // one test client sends every request
+  get = (path) => Promise.resolve(app.request(`http://relayer${path}`));
+  postRaw = (path, body) =>
+    Promise.resolve(app.request(`http://relayer${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
   api = relayerApi("http://relayer", (url, init) => Promise.resolve(app.request(url as string, init)));
 }, 240_000);
 
@@ -266,6 +282,33 @@ describe("relayer on a local chain", () => {
     await expect(api.spend(body)).rejects.toMatchObject({ status: 409, message: "note already spent" });
     console.log(`gas used: two-note withdraw ${res.gasUsed}`);
   }, 180_000);
+});
+
+describe("public reads for the static app", () => {
+  it("serves a cached pool snapshot that matches the chain, spent notes included", async () => {
+    const res = await get("/pool-snapshot");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("s-maxage=300");
+    const snap = await res.json();
+    const state = await fetchPoolState(pub, dep.ShieldedPool, BigInt(dep.deployBlock));
+    expect(snap.leaves.map((l: { leaf: string }) => l.leaf)).toEqual(state.leaves.map((l) => l.leaf.toString()));
+    // The spend2 test burned two nullifiers in one call; both are in the snapshot.
+    expect([...snap.nullifiers].sort()).toEqual([...state.nullifiers].map(String).sort());
+  });
+
+  it("proxies the Uniswap Trading API with the key, for this chain only", async () => {
+    const ok = await postRaw("/uniswap/quote", { tokenInChainId: foundry.id, amount: "1" });
+    expect(ok.status).toBe(200);
+    expect(uniswapCalls.at(-1)).toMatchObject({ url: "https://trade-api.gateway.uniswap.org/v1/quote", key: "test-key" });
+    expect((await postRaw("/uniswap/quote", { tokenInChainId: 1 })).status).toBe(400);
+    expect((await postRaw("/uniswap/drop_tables", {})).status).toBe(404);
+    expect((await postRaw("/uniswap/quote", [1, 2])).status).toBe(400);
+    expect(uniswapCalls).toHaveLength(1);
+  });
+
+  it("has no Gloam snapshot on a chain without Gloam", async () => {
+    expect((await get("/gloam-snapshot")).status).toBe(404);
+  });
 });
 
 describe("funding from Privacy Pools", () => {

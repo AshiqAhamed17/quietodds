@@ -3,6 +3,8 @@ import { ImageResponse } from "next/og";
 export const alt = "QuietOdds: private prediction markets on Ethereum";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
+// Rendered once at build time, so the static (IPFS) export has it as a file.
+export const dynamic = "force-static";
 
 /// Share card for every page: the ring glyph, the name and the one-line promise.
 export default function OpenGraphImage() {

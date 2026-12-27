@@ -1,6 +1,12 @@
 import type { Metadata } from "next";
 import { AmbientField } from "@/components/AmbientField";
+import { IpfsHere } from "@/components/IpfsHere";
 import report from "@/lib/verification.json";
+import ipfsRecord from "@/lib/ipfs.json";
+
+/// The IPFS export can't show the CID it will have, so it leaves the record out
+/// (and committing a new record never changes the export's CID).
+const IPFS_EXPORT = process.env.NEXT_OUTPUT === "export";
 
 export const metadata: Metadata = {
   title: "Security & verification",
@@ -187,6 +193,7 @@ export default function VerifiedPage() {
         </section>
 
         <Reproduce />
+        <Ipfs />
       </main>
     </>
   );
@@ -547,3 +554,58 @@ function Reproduce() {
     </section>
   );
 }
+
+function Ipfs() {
+  const rec = IPFS_EXPORT ? null : ipfsRecord;
+  return (
+    <section className="vf-section" id="ipfs">
+      <h2>Run it without us</h2>
+      <p className="vf-sub">
+        The app is also published to IPFS as plain files, addressed by their content: if a single byte changed, the
+        address would too. It talks to the same contracts and relayer, so you don&apos;t need this website to use
+        QuietOdds.
+      </p>
+      {rec ? (
+        <>
+          <p>
+            Current build: <span className="mono">{rec.cid}</span>, from commit{" "}
+            <a className="mono" href={`${REPO}/tree/${rec.commit}`} target="_blank" rel="noreferrer">
+              {rec.commit.slice(0, 7)}
+            </a>
+            .
+          </p>
+          <p>
+            {rec.gateways.map((g, i) => (
+              <span key={g}>
+                {i > 0 && " · "}
+                <a className="mono" href={g} target="_blank" rel="noreferrer">
+                  {new URL(g).hostname.split(".").slice(1).join(".")} ↗
+                </a>
+              </span>
+            ))}
+          </p>
+        </>
+      ) : (
+        <IpfsHere />
+      )}
+      <div className="vf-term">
+        <div className="vf-term-bar">
+          <span />
+          <span />
+          <span />
+          <em>terminal</em>
+        </div>
+        <pre>
+          <span className="dim"># the same commit always builds the same CID</span>
+          {"\n"}git checkout {rec ? rec.commit.slice(0, 7) : "<commit>"} && npm install
+          {"\n"}npm run build:ipfs -w app
+        </pre>
+      </div>
+      <p className="hint">
+        Gateways can&apos;t send the headers that let the prover use every CPU core, so proofs take a few seconds longer
+        there.
+      </p>
+    </section>
+  );
+}
+

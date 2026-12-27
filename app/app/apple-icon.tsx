@@ -2,6 +2,8 @@ import { ImageResponse } from "next/og";
 
 export const size = { width: 180, height: 180 };
 export const contentType = "image/png";
+// Rendered once at build time, so the static (IPFS) export has it as a file.
+export const dynamic = "force-static";
 
 /// The nav glyph (a lit ring) as the home-screen icon.
 export default function AppleIcon() {

@@ -224,7 +224,7 @@ function FeaturedMarket({ m }: { m: MarketView }) {
         </div>
         <div className="featured-cta">
           <ThresholdDistance current={current} threshold={target} />
-          <Link className="btn primary" href={`/markets/${m.id.toString()}`}>
+          <Link className="btn primary" href={`/market?id=${m.id.toString()}`}>
             Bet privately
           </Link>
         </div>
@@ -263,7 +263,7 @@ function MarketCard({ m, index }: { m: MarketView; index: number }) {
   );
 
   return (
-    <Link href={`/markets/${m.id.toString()}`} className="card-link">
+    <Link href={`/market?id=${m.id.toString()}`} className="card-link">
       <motion.article
         className="card tilt"
         initial={{ opacity: 0, y: 18 }}

@@ -50,7 +50,7 @@ export function RedeemRow({
     const side = market?.outcomes[Number(note.data.side)] ?? `side ${note.data.side}`;
     title = (
       <>
-        <Link href={`/markets/${note.data.market}`}>{market?.question ?? `Market #${note.data.market}`}</Link> · {side}
+        <Link href={`/market?id=${note.data.market}`}>{market?.question ?? `Market #${note.data.market}`}</Link> · {side}
       </>
     );
     stake = usdc(note.data.stake);

@@ -1,9 +1,9 @@
 "use client";
 
-/// The Uniswap Trading API, through our server route (the API key never reaches
+/// The Uniswap Trading API, through our relayer (the API key never reaches
 /// the browser). It routes across Uniswap's public pools but can't pass
 /// hookData, so it can't shield; we use it for comparison quotes and plain swaps.
-import { CHAIN } from "./contract";
+import { CHAIN, RELAYER_URL } from "./contract";
 
 export const ETH = "0x0000000000000000000000000000000000000000" as const;
 
@@ -26,7 +26,7 @@ export interface ApiTx {
 }
 
 async function post<T>(action: string, body: unknown): Promise<T> {
-  const res = await fetch(`/api/uniswap/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const res = await fetch(`${RELAYER_URL}/uniswap/${action}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const json = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error((json as { detail?: string; error?: string }).detail ?? (json as { error?: string }).error ?? `Uniswap API ${res.status}`);
   return json as T;

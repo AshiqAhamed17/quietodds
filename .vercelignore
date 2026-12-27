@@ -23,3 +23,5 @@
 scripts/pp-spike/.pp-state
 scripts/gloam-spike/.gloam-state
 scripts/*.png
+/app/out
+/app/quietodds.car

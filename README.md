@@ -117,7 +117,7 @@ The hook is [`contracts/src/QuietOddsHook.sol`](contracts/src/QuietOddsHook.sol)
 | **Sandwich skim** (from OpenZeppelin's `AntiSandwichHook`): a one-for-zero swap that would get more than the block-start price has the extra skimmed and donated to in-range LPs in the same swap. | `_skim` L246–270, `poolManager.donate` L265 |
 | **Batch swaps through `unlock`:** `executeBatch` opens `poolManager.unlock`. The callback swaps the whole batch, settles the input and takes the output. `minOut` is the Chainlink price minus slippage. | [`BatchSwapper.sol`](contracts/src/BatchSwapper.sol) `executeBatch` L192, `unlockCallback` L231, `_swap` L240, `minOutFor` L304 |
 | **LP donate:** the 1% market fees go to the pool's LPs via `poolManager.donate`. | `donateFees` L221, `_donate` L268 |
-| **Trading API:** a server route proxies `/quote`, `/check_approval` and `/swap` (key server-side) for comparison quotes and plain cash-out swaps. | `app/app/api/uniswap/` |
+| **Trading API:** the relayer proxies `/quote`, `/check_approval` and `/swap` (key server-side) for comparison quotes and plain cash-out swaps. | `relayer/src/public.ts` |
 
 Hook tests are in `contracts/test/QuietOddsHook.t.sol` and `DirectionalFee.t.sol`:
 
@@ -209,7 +209,7 @@ Every read the app makes goes through the EF's Anon-RPC:
 - **What is covered:** odds, pool state, note scanning, Merkle paths, batch state.
 - **How:** [`app/lib/wagmi.ts`](app/lib/wagmi.ts) L13 sets the one wagmi transport with `fetchFn: anonFetch`, and [`app/lib/anonRpc.ts`](app/lib/anonRpc.ts) runs one hash-pinned `AnonRpcWorker` per tab. Reads are batched so each mixnet round trip carries many calls.
 - **Default:** it is on by default. The nav chip shows the live state and lets you turn it off.
-- **Old history comes from a snapshot:** unlocking loads the pool's past events from one CDN-cached file ([`app/app/api/pool-snapshot/route.ts`](app/app/api/pool-snapshot/route.ts)), the same for every visitor, and scans only newer blocks through the mixnet. The browser checks the rebuilt Merkle root on chain before using it.
+- **Old history comes from a snapshot:** unlocking loads the pool's past events from one CDN-cached file from the relayer ([`relayer/src/public.ts`](relayer/src/public.ts)), the same for every visitor, and scans only newer blocks through the mixnet. The browser checks the rebuilt Merkle root on chain before using it.
 
 **Why it matters here.** A shielded pool hides the link between deposit and spend on chain. But an RPC node could see an IP read the Merkle tree and fetch a path, and then see the relayer submit a spend seconds later. That timing would link the two. Routing reads through the mixnet removes that link.
 
@@ -221,7 +221,7 @@ What is **not** covered, honestly:
   - The optional Coinbase candle chart, labelled in the UI.
   - Our relayer. It sees the proof, not your IP's history.
   - The "From Privacy Pools" tab: the 0xbow SDK takes an RPC URL, not a transport, so its reads and its ASP requests go direct.
-  - The Gloam tabs read Gloam's newer blocks through Anon-RPC and its history from a cached, root-checked snapshot (`/api/gloam-snapshot`); the Gloam SDK fetches its proving keys from gloam.trade.
+  - The Gloam tabs read Gloam's newer blocks through Anon-RPC and its history from a cached, root-checked snapshot (the relayer's `/gloam-snapshot`); the Gloam SDK fetches its proving keys from gloam.trade.
   - The Uniswap API proxy, which is server-side.
 - **Fallback:** after 3 failed mixnet requests in a row, reads go direct while the worker reconnects (backoff from 15s to 120s). The chip says "Reconnecting · direct reads" while that happens.
 
@@ -286,7 +286,10 @@ cp .env.example .env                    # testnet keys only
 npm run dev -w app                      # http://localhost:3000
 npm run dev -w relayer                  # http://localhost:8787
 npm run markets -w scripts -- demo 8    # short test markets that close in 8 min
+npm run build:ipfs -w app               # static export in app/out + its IPFS CID
 ```
+
+**IPFS.** The app is plain static files: everything a server used to do (the pool and Gloam snapshots, the Uniswap API key) lives in the relayer. `npm run build:ipfs -w app` exports it to `app/out`, packs it into `app/quietodds.car` and records the root CID in [`app/lib/ipfs.json`](app/lib/ipfs.json). The build is reproducible: the same commit gives the same CID, so anyone can rebuild and compare. Open it through a subdomain gateway (`https://<cid>.ipfs.dweb.link/`); path gateways (`/ipfs/<cid>/`) break the app's absolute asset paths. Gateways can't send the cross-origin isolation headers, so the prover runs on one thread there. Market pages are `/market?id=N` so the export doesn't need to know market ids.
 
 **Chains.** Every address comes from `deployments/*.json`: `deployments/<network>.json` holds a chain's external contracts (tokens, Uniswap, Chainlink, CRE, Privacy Pools, Gloam, Anon-RPC), and `quietodds-<network>.json` and its siblings hold ours. The app reads `NEXT_PUBLIC_CHAIN_ID` and the relayer reads `CHAIN_ID`; both default to Sepolia, and Privacy Pools, Gloam and Anon-RPC switch off on a chain whose files don't list them. The forge scripts pick the files from the RPC's chain id ([`script/Network.sol`](contracts/script/Network.sol)), and `bun run sync-config` in `cre/resolver/` regenerates the CRE target configs from the same files (a test fails if they drift). A new chain is its JSON files plus one entry in [`lib/src/deployments.ts`](lib/src/deployments.ts).
 
@@ -294,7 +297,7 @@ Toolchain: Node 24, Foundry, Nargo 1.0.0-beta.25 with bb, Bun (for CRE) and Lean
 
 ## Roadmap
 
-- **Hardening for real funds:** deposit caps, a pause that never blocks exits, a resolver timelock, a send-it-yourself fallback when the relayer is down and two-note spends are done; next are app tests and an IPFS build.
+- **Hardening for real funds:** deposit caps, a pause that never blocks exits, a resolver timelock, a send-it-yourself fallback when the relayer is down, two-note spends and an IPFS build are done; next are app tests.
 - **Trustless results:** CRE on the Chainlink DON, two data sources per market and a dispute window.
 - **Full redesign**, then an audit and a capped mainnet launch.
 - **Later:** Lean proofs on the real Noir code (Lampe) and a native version on Aztec.

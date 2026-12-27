@@ -4,6 +4,7 @@ import { cors } from "hono/cors";
 import { getAddress } from "viem";
 import { z } from "zod";
 import { RelayError, type Relayer } from "./relayer.ts";
+import { SNAPSHOT_CACHE, UNISWAP_ACTIONS, scrub, type PublicReads } from "./public.ts";
 
 const hex = z.string().regex(/^0x([0-9a-fA-F]{2})*$/, "hex bytes") as z.ZodType<`0x${string}`>;
 const uint = z
@@ -78,7 +79,10 @@ function rateLimit(limit: number, windowMs: number) {
   };
 }
 
-export function createApp(relayer: Relayer, opts: { corsOrigin?: string; submitLimitPerMinute?: number } = {}) {
+export function createApp(
+  relayer: Relayer,
+  opts: { corsOrigin?: string; submitLimitPerMinute?: number; reads?: PublicReads } = {},
+) {
   const app = new Hono();
   app.use("*", cors({ origin: opts.corsOrigin ?? "*" }));
   app.use("*", bodyLimit({ maxSize: 64 * 1024 }));
@@ -90,7 +94,10 @@ export function createApp(relayer: Relayer, opts: { corsOrigin?: string; submitL
     c.json({
       service: "QuietOdds relayer",
       relayer: relayer.address,
-      routes: ["GET /health", "GET /fee-quote", "POST /spend", "POST /redeem", "POST /pp-fund", "POST /gloam-fund", "POST /gloam-cashout"],
+      routes: [
+        "GET /health", "GET /fee-quote", "POST /spend", "POST /redeem", "POST /pp-fund", "POST /gloam-fund", "POST /gloam-cashout",
+        "GET /pool-snapshot", "GET /gloam-snapshot", "POST /uniswap/:action",
+      ],
       source: "https://github.com/AshiqAhamed17/quietodds/tree/main/relayer",
     }),
   );
@@ -125,6 +132,32 @@ export function createApp(relayer: Relayer, opts: { corsOrigin?: string; submitL
     const parsed = gloamCashOutSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsed.success) return c.json({ error: `bad request: ${issueText(parsed.error.issues[0])}` }, 400);
     return c.json(await relayer.gloamCashOut(parsed.data));
+  });
+
+  // --- public reads for the static app (see public.ts) ---
+  const reads = opts.reads;
+  const snapshot = (name: string, get: () => Promise<string>) => async (c: Context) => {
+    if (!reads) return c.json({ error: "not enabled on this relayer" }, 503);
+    try {
+      return c.body(await get(), 200, { "content-type": "application/json", "cache-control": SNAPSHOT_CACHE });
+    } catch (e) {
+      console.error(`${name}:`, scrub(e));
+      return c.json({ error: "snapshot unavailable" }, 503, { "cache-control": "no-store" });
+    }
+  };
+  app.get("/pool-snapshot", snapshot("pool-snapshot", () => reads!.poolSnapshot()));
+  app.get("/gloam-snapshot", async (c) => {
+    if (reads && !reads.hasGloam) return c.json({ error: "no Gloam on this chain" }, 404);
+    return snapshot("gloam-snapshot", () => reads!.gloamSnapshot())(c);
+  });
+  app.post("/uniswap/:action", submitLimit, async (c) => {
+    const action = c.req.param("action") ?? "";
+    if (!UNISWAP_ACTIONS.has(action)) return c.json({ error: "unknown action" }, 404);
+    if (!reads) return c.json({ error: "not enabled on this relayer" }, 503);
+    const body = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "invalid JSON" }, 400);
+    const res = await reads.uniswap(action, body as Record<string, unknown>);
+    return c.body(res.text, res.status as 200, { "content-type": "application/json", "cache-control": "no-store" });
   });
 
   app.onError((e, c) => {

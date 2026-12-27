@@ -6,11 +6,13 @@ import { Prover } from "@quietodds/lib/prover";
 import type { Config } from "./config.ts";
 import { createRelayer } from "./relayer.ts";
 import { createApp } from "./server.ts";
+import { createPublicReads } from "./public.ts";
 
 /** The relayer app on `cfg.chainId`, shared by the Node server and the Vercel function. */
 export async function buildApp(cfg: Config) {
   const transport = http(cfg.rpcUrl);
-  const chain = chainOf(deploymentFor(cfg.chainId));
+  const deployment = deploymentFor(cfg.chainId);
+  const chain = chainOf(deployment);
   const relayer = createRelayer({
     publicClient: createPublicClient({ chain, transport }),
     walletClient: createWalletClient({ chain, transport, account: privateKeyToAccount(cfg.privateKey) }),
@@ -28,5 +30,6 @@ export async function buildApp(cfg: Config) {
     ethUsdFeed: cfg.ethUsdFeed,
     fees: cfg.fees,
   });
-  return { relayer, app: createApp(relayer, { corsOrigin: cfg.corsOrigin }) };
+  const reads = createPublicReads({ deployment, chain, snapshotRpc: cfg.snapshotRpcUrl, uniswapKey: cfg.uniswapApiKey });
+  return { relayer, app: createApp(relayer, { corsOrigin: cfg.corsOrigin, reads }) };
 }

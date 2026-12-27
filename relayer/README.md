@@ -12,6 +12,9 @@ address and fee, so it can only submit a call exactly as the user built it.
 | `POST /redeem` | `{ args: RedeemArgs, proof, outCiphertext }` |
 | `POST /gloam-fund` | `{ unshield, into }`: a Gloam note into a new private note, through `GloamBridge.fundFromGloam` |
 | `POST /gloam-cashout` | `{ into, shieldProof, ticket }`: collects a cash-out drop into a Gloam note (`GloamBridge.cashOutToGloam`), then posts the sealed ticket on Gloam's payment board |
+| `GET /pool-snapshot` | The pool's leaves and nullifiers as one CDN-cached JSON file (the app rebuilds the tree and checks its root on chain). `POOL_SNAPSHOT_RPC_URL` sets a full-history node; default: the chain's public RPC |
+| `GET /gloam-snapshot` | Gloam's vault events, payment-board posts and leaf list, cached the same way |
+| `POST /uniswap/:action` | `quote`, `check_approval` or `swap` on the Uniswap Trading API for this chain only; the key (`UNISWAP_API_KEY`) stays on the relayer |
 | `POST /pp-fund` | `{ proof, data, noteData }`: a Privacy Pools v2 withdrawal into a new private note, through `PrivacyPoolsDepositor.fund` |
 
 Live: https://quietodds-relayer.vercel.app

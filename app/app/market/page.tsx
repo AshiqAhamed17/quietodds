@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { DEPLOYMENT, Source, Status, explorerAddress, feedLabel } from "@/lib/contract";
 import { isClosed, useMarket } from "@/hooks/useMarkets";
 import { usePriceHistory } from "@/hooks/usePriceHistory";
@@ -14,10 +15,19 @@ import { BetForm } from "@/components/BetForm";
 
 const ZERO = "0x0000000000000000000000000000000000000000" as const;
 
+// /market?id=N rather than /markets/N: markets are created on chain after the
+// build, and the static (IPFS) export can only serve pages it knows at build time.
 export default function MarketDetailPage() {
-  const params = useParams();
-  const raw = params.id as string;
-  const id = /^\d{1,9}$/.test(raw ?? "") ? BigInt(raw) : 0n;
+  return (
+    <Suspense fallback={null}>
+      <MarketDetail />
+    </Suspense>
+  );
+}
+
+function MarketDetail() {
+  const raw = useSearchParams().get("id") ?? "";
+  const id = /^\d{1,9}$/.test(raw) ? BigInt(raw) : 0n;
   const { market: m, notFound, refetch } = useMarket(id);
   const isFeed = m?.source === Source.Price;
   const { points, current } = usePriceHistory(isFeed && m ? m.priceFeed : ZERO);
@@ -80,7 +90,7 @@ export default function MarketDetailPage() {
                 </div>
 
                 {m.status === Status.Open && !isClosed(m) ? (
-                  <Link className="btn primary detail-cta" href={`/markets/${id.toString()}#bet`}>
+                  <Link className="btn primary detail-cta" href={`/market?id=${id.toString()}#bet`}>
                     Bet privately
                   </Link>
                 ) : m.status === Status.Open ? (

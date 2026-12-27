@@ -21,7 +21,7 @@ import {
 } from "@quietodds/lib";
 import { getProver } from "@/lib/private";
 import { keccak256 } from "viem";
-import { DEPLOYMENT } from "@/lib/contract";
+import { DEPLOYMENT, RELAYER_URL } from "@/lib/contract";
 
 export type ScanPhase = "idle" | "logs" | "decrypt" | "done" | "error";
 
@@ -109,7 +109,7 @@ export function PrivateAccountProvider({ children }: { children: React.ReactNode
   const fromSnapshot = useCallback(async (): Promise<PoolState | null> => {
     if (!client) return null;
     try {
-      const res = await fetch("/api/pool-snapshot");
+      const res = await fetch(`${RELAYER_URL}/pool-snapshot`);
       if (!res.ok) return null;
       const snap = poolStateFromJson(await res.json());
       const from = snap.toBlock > DEPLOYMENT.deployBlock + 20n ? snap.toBlock - 20n : DEPLOYMENT.deployBlock;

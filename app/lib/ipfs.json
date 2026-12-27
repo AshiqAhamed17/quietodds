@@ -1,0 +1,10 @@
+{
+  "cid": "bafybeiaml3rqmlo4kb4y57yecqcvd2gf7x5e5hfcdr6qfvemgk2zbjgyj4",
+  "commit": "03cc000d0d9ff3b9a904245e94037ef3c5903656",
+  "clean": false,
+  "next": "16.3.2",
+  "gateways": [
+    "https://bafybeiaml3rqmlo4kb4y57yecqcvd2gf7x5e5hfcdr6qfvemgk2zbjgyj4.ipfs.dweb.link/",
+    "https://bafybeiaml3rqmlo4kb4y57yecqcvd2gf7x5e5hfcdr6qfvemgk2zbjgyj4.ipfs.w3s.link/"
+  ]
+}

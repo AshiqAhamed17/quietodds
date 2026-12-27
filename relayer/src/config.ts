@@ -20,6 +20,10 @@ export interface Config {
   ethUsdFeed?: Address;
   port: number;
   corsOrigin: string;
+  /** POOL_SNAPSHOT_RPC_URL: a full-history node for the snapshots. Unset: the chain's public RPC. */
+  snapshotRpcUrl?: string;
+  /** UNISWAP_API_KEY, for POST /uniswap/:action. Unset: that route answers 503. */
+  uniswapApiKey?: string;
   fees: FeePolicy;
 }
 
@@ -91,6 +95,8 @@ export function loadConfig(env = process.env): Config {
     ethUsdFeed: d.ethUsdFeed,
     port: Number(env.PORT ?? 8787),
     corsOrigin: env.CORS_ORIGIN ?? "*",
+    snapshotRpcUrl: env.POOL_SNAPSHOT_RPC_URL,
+    uniswapApiKey: env.UNISWAP_API_KEY,
     fees: {
       ...defaultFees,
       spendGas: big(env.RELAYER_SPEND_GAS, defaultFees.spendGas),

@@ -13,13 +13,14 @@
     "deploy": "node scripts/build-vercel.mjs && vercel deploy --prebuilt --prod"
   },
   "dependencies": {
+    "@aztec/bb.js": "5.1.0",
+    "@gloamtrade/sdk": "0.18.0",
     "@hono/node-server": "^2.1.6",
     "@quietodds/lib": "0.1.0",
     "hono": "^4.13.16",
     "tsx": "^4.23.15",
     "viem": "^2.40.0",
-    "zod": "^4.6.7",
-    "@aztec/bb.js": "5.1.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20.19.0",
